@@ -194,6 +194,7 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
     <div class="row voicebar">
       <button class="big" id="btnMute">Silenciar</button>
       <button class="big" id="btnRepeat">Repetir</button>
+      <button class="big" id="btnNextNote">Siguiente</button>
     </div>
     <div class="row voicebar">
       <button id="leadMinus">Cantar más tarde</button><span class="tag" id="leadVal"></span><button id="leadPlus">Cantar antes</button>
@@ -212,6 +213,8 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
     <div class="row">
       <button class="big primary" id="btnRead">Empezar con GPS</button>
       <button class="big" id="btnSim">Simular</button>
+      <button class="big primary" id="btnPause" hidden>Pausa</button>
+      <button class="big danger" id="btnStop" hidden>Terminar</button>
     </div>
     <div class="mapbox" id="mapRead"><canvas></canvas></div>
     <div class="row">
@@ -798,7 +801,7 @@ function stopRec(save=true){
 $('#btnRecStop').onclick=()=>stopRec(true);
 
 /* ================= lectura en tramo ================= */
-const RD={ mode:null, watch:null, s:0, idx:0, sim:null, lastFix:null, spd:0, spoken:-1, hist:[], lastId:null, muted:false };
+const RD={ paused:false, simS:0, mode:null, watch:null, s:0, idx:0, sim:null, lastFix:null, spd:0, spoken:-1, hist:[], lastId:null, muted:false };
 function resetReader(){
   stopReading();
   RD.s=0; RD.idx=0; RD.spoken=-1; maps.read.pos=null;
@@ -860,20 +863,22 @@ function onReadPos(lat,lon,spd,acc){
 function stopReading(){
   if(RD.watch) RD.watch();
   if(RD.sim) clearInterval(RD.sim);
-  RD.watch=null; RD.sim=null; RD.mode=null; RD.lastFix=null;
-  $('#btnRead').textContent='Empezar con GPS'; $('#btnSim').textContent='Simular';
+  RD.watch=null; RD.sim=null; RD.mode=null; RD.lastFix=null; RD.paused=false;
+  setRunButtons();
   $('#tagGps').textContent='GPS apagado'; $('#tagGps').className='tag';
   keepAwake(false);
 }
 function prepStart(){ if(!cur){ toast('Abre primero un tramo'); return false; } RD.s=0; RD.idx=0; RD.spoken=-1; RD.lastFix=null; RD.hist=[]; RD.lastId=null; if(RD.muted) setMute(false); renderCtrl(); speak('Salida', true); keepAwake(true); return true; }
 $('#btnRead').onclick=()=>{
-  if(RD.mode){ stopReading(); return; }
   if(!navigator.geolocation && !useRB()){ toast('Este navegador no tiene GPS'); return; }
   if(!prepStart()) return;
-  RD.mode='gps'; $('#btnRead').textContent='Parar'; $('#tagGps').textContent='Buscando GPS…';
+  RD.mode='gps'; setRunButtons(); startGpsWatch();
+};
+function startGpsWatch(){
+  $('#tagGps').textContent='Buscando GPS…';
   RD.watch=watchPos(p=>{ if(p.coords.accuracy>40){ $('#tagGps').textContent=`${srcName()} ±${Math.round(p.coords.accuracy)} m (malo)`; return; } $('#tagGps').className='tag on'; onReadPos(p.coords.latitude,p.coords.longitude,p.coords.speed,p.coords.accuracy); },
     e=>{ $('#tagGps').textContent='GPS sin permiso'; $('#tagGps').className='tag bad'; if(e.code===1){ stopReading(); $('#tagGps').textContent='GPS bloqueado'; $('#tagGps').className='tag bad'; toast(gpsErrorText(e), 9000); } }, 100);
-};
+}
 // simulación: velocidad limitada por adherencia lateral, frenada y aceleración
 function speedProfile(vmax){
   const n=AN.pts.length, v=new Array(n), aLat=7, aBr=7, aAc=3;
@@ -884,17 +889,54 @@ function speedProfile(vmax){
   return v;
 }
 $('#btnSim').onclick=()=>{
-  if(RD.mode){ stopReading(); return; }
   if(!prepStart()) return;
-  RD.mode='sim'; $('#btnSim').textContent='Parar'; $('#tagGps').textContent='Simulación'; $('#tagGps').className='tag on';
-  const prof=speedProfile(+$('#simVmax').value/3.6); let s=0; const dt=0.25;
+  RD.mode='sim'; RD.simS=0; setRunButtons(); startSim();
+};
+function startSim(){
+  $('#tagGps').textContent='Simulación'; $('#tagGps').className='tag on';
+  const prof=speedProfile(+$('#simVmax').value/3.6); let s=RD.simS||0; const dt=0.25;
   RD.sim=setInterval(()=>{
     const mul=+$('#simMul').value; const i=Math.min(prof.length-1,Math.round(s/STEP)); const v=prof[i];
     s+=v*dt*mul; if(s>=AN.length){ stopReading(); speak('Meta'); return; }
     const k=s/STEP, a=Math.floor(k), t=k-a, p0=AN.pts[a], p1=AN.pts[Math.min(a+1,AN.pts.length-1)];
     const [lat,lon]=AN.P.inv(p0[0]+(p1[0]-p0[0])*t, p0[1]+(p1[1]-p0[1])*t);
-    onReadPos(lat,lon,v*mul,null);
+    RD.simS=s; onReadPos(lat,lon,v*mul,null);
   }, dt*1000);
+}
+// Botones de marcha: Empezar/Simular cuando está parado; Pausa/Seguir y Terminar mientras lee
+function setRunButtons(){
+  const on=!!RD.mode;
+  $('#btnRead').hidden=on; $('#btnSim').hidden=on; $('#btnPause').hidden=!on; $('#btnStop').hidden=!on;
+  $('#btnPause').textContent=RD.paused?'Seguir':'Pausa';
+}
+$('#btnPause').onclick=()=>{
+  if(!RD.mode) return;
+  if(!RD.paused){
+    RD.paused=true;
+    if(RD.sim){ clearInterval(RD.sim); RD.sim=null; }
+    if(RD.watch){ RD.watch(); RD.watch=null; }
+    if('speechSynthesis' in window) speechSynthesis.cancel();
+    $('#tagGps').textContent='En pausa'; $('#tagGps').className='tag';
+    speak('Pausa', true);
+  } else {
+    RD.paused=false;
+    speak('Sigo', true);
+    if(RD.mode==='sim') startSim();
+    else { RD.lastFix=null; startGpsWatch(); }   // se vuelve a situar en el tramo con la primera posición
+  }
+  setRunButtons();
+};
+$('#btnStop').onclick=()=>{ stopReading(); speak('Fin', true); };
+// Cantar la siguiente nota a mano (si el GPS falla o va en pausa)
+$('#btnNextNote').onclick=()=>{
+  const ns=cur?.notes; if(!ns||!ns.length){ toast('Abre primero un tramo'); return; }
+  let i=Math.max(RD.spoken+1, 0); if(i>=ns.length){ speak('Meta', true); return; }
+  let txt=noteText(ns[i],true), j=i;
+  const linked=n=> n.custom ? /\b(y|a|sigue)$/.test(n.custom) : n.link;
+  while(linked(ns[j]) && ns[j+1]){ j++; txt+=' '+noteText(ns[j],true); }
+  speak(txt, true); RD.lastId=ns[i].id; RD.spoken=j; RD.idx=Math.max(RD.idx,j+1);
+  if(RD.mode!=='gps' || RD.paused){ RD.s=Math.max(RD.s, ns[i].s); if(RD.mode==='sim') RD.simS=Math.max(RD.simS||0, ns[i].s); maps.read.pos=AN.pts[Math.min(AN.pts.length-1,Math.round(RD.s/STEP))]; maps.read.draw(); }
+  showReader(); renderCtrl();
 };
 $('#btnRepeat').onclick=()=>{ const ns=cur?.notes; if(!ns) return; const n=ns[Math.max(0,RD.spoken)]; if(n) speak(noteText(n,true), true); };
 // Controles del copiloto durante el tramo
