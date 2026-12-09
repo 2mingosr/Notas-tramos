@@ -1,0 +1,1130 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101215"><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}[hidden]{display:none!important}img{max-width:100%}</style></head><body>
+<title>Notas de Tramo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: app de una pantalla, cabecera con el tramo activo, contenido por pestañas y barra inferior fija estilo road-book */
+:root{
+  --bg:#eceef1; --panel:#ffffff; --fg:#14171b; --muted:#5b636d; --line:#cfd4da;
+  --accent:#f2b705; --accent-ink:#7a5a00; --on-accent:#14171b;
+  --danger:#c62f2f; --ok:#1f8a4c;
+  --kbL:#1d6b86; --kbR:#a8501d; --g1:#d62828; --g2:#e8590c; --g3:#f08c00; --g4:#d4b000; --g5:#5c940d; --g6:#2b8a3e; --gH:#9c36b5; --gA:#1971c2;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  --nav-h:62px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#101215; --panel:#1a1d22; --fg:#eef0f3; --muted:#9aa3ad; --line:#2c3138;
+  --accent:#f2b705; --accent-ink:#f2c94c; --on-accent:#14171b;
+  --danger:#ff6b6b; --ok:#51cf66; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101215; --panel:#1a1d22; --fg:#eef0f3; --muted:#9aa3ad; --line:#2c3138;
+  --accent:#f2b705; --accent-ink:#f2c94c; --on-accent:#14171b;
+  --danger:#ff6b6b; --ok:#51cf66; color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.45;margin:0;overflow-x:hidden}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px calc(var(--nav-h) + 24px + env(safe-area-inset-bottom,0px));max-width:760px;margin:0 auto}
+header.top{display:flex;align-items:center;gap:12px;padding-block:10px 4px}
+.brand{white-space:nowrap;font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:.02em;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.brand i{display:inline-block;width:14px;height:14px;background:var(--accent);transform:skewX(-15deg)}
+.stage-pill{margin-left:auto;font-size:13px;color:var(--muted);text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:55%}
+h2{font-family:var(--display);font-weight:700;font-size:24px;text-transform:uppercase;letter-spacing:.03em;margin:14px 0 8px;text-wrap:balance}
+h3{font-family:var(--display);font-weight:700;font-size:18px;text-transform:uppercase;letter-spacing:.04em;margin:16px 0 6px;color:var(--muted)}
+p{margin:6px 0}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row > *{min-width:0}
+button,.btn{font:600 15px var(--body);border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:10px 14px;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+button.danger{color:var(--danger)}
+button.big{font-family:var(--display);font-size:22px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;min-height:60px;flex:1}
+button:disabled{opacity:.45;cursor:not-allowed}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);flex:1;min-width:120px}
+input,select{font:500 15px var(--body);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:42px;width:100%;box-sizing:border-box}
+input[type=checkbox]{width:22px;height:22px;min-height:0}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px}
+nav.bottom{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);z-index:20}
+nav.bottom button{border:0;border-radius:0;background:transparent;flex-direction:column;gap:2px;font:600 12px var(--body);color:var(--muted);height:var(--nav-h);padding:6px 2px}
+nav.bottom button svg{width:22px;height:22px}
+nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 var(--accent)}
+.mapbox{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:10px;overflow:hidden;touch-action:none}
+.mapbox canvas{display:block;width:100%;height:280px}
+#mapRec canvas{height:150px}
+.kbbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:6px}
+.kbin{font:700 22px var(--display);letter-spacing:.02em}
+.kbint{min-height:1.2em}
+.kb{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.kb button{min-height:44px;padding:4px 2px;font-size:14px;line-height:1.1;text-align:center}
+.kb .L,.kb .R{font:800 20px var(--display);color:#fff;border-color:transparent}
+.kb .L{background:var(--kbL)} .kb .R{background:var(--kbR)}
+.kb .n{font-family:var(--mono);font-weight:600}
+.kb .k{border-color:var(--accent);color:var(--accent-ink)}
+.note .km small{display:block;font-size:11px}
+.mapctl{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+.mapctl button{min-height:36px;width:36px;padding:0;font-size:18px}
+.notes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.note{display:grid;grid-template-columns:62px 1fr auto;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer}
+.note.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.note .km{font:500 12px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.note .txt{font-family:var(--display);font-size:21px;font-weight:700;letter-spacing:.02em;min-width:0;overflow-wrap:anywhere}
+.badge{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:28px;border-radius:5px;font:800 17px var(--display);color:#fff;padding:0 6px}
+.editor{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;padding-top:6px;border-top:1px dashed var(--line);cursor:default}
+.stat{display:flex;flex-direction:column}
+.stat b{font:600 22px var(--mono);font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.warn{border-left:4px solid var(--accent);background:var(--panel);padding:10px 12px;border-radius:6px;font-size:14px}
+.err{border-left-color:var(--danger)}
+/* Pantalla de lectura en tramo */
+.reader{display:flex;flex-direction:column;gap:10px}
+.now{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:14px 16px;min-height:150px;display:flex;flex-direction:column;justify-content:center}
+.now .lbl{font:600 12px var(--body);text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.now .big{font-family:var(--display);font-weight:800;font-size:clamp(40px,12vw,76px);line-height:1;text-transform:uppercase;overflow-wrap:anywhere}
+.now.next{min-height:0;padding-block:10px}
+.next .big{font-size:clamp(26px,7vw,40px)}
+.distbar{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.distbar i{display:block;height:100%;background:var(--accent);width:0}
+.tag{font:600 12px var(--mono);padding:3px 7px;border-radius:4px;background:var(--bg);border:1px solid var(--line)}
+.tag.on{background:var(--ok);color:#fff;border-color:var(--ok)}
+.tag.bad{background:var(--danger);color:#fff;border-color:var(--danger)}
+.marks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.marks button{min-height:56px;font-size:15px}
+.stagelist{display:flex;flex-direction:column;gap:8px}
+.stageitem{display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.stageitem.act{border-color:var(--accent)}
+.stageitem .nm{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stageitem .grow{flex:1;min-width:0}
+.grades{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.grades label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);align-items:center}
+.grades input{text-align:center;padding:8px 4px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;z-index:30;max-width:90vw}
+.legend{display:flex;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:4px}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+@media (max-width:420px){.stats{grid-template-columns:repeat(2,1fr)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><i></i>Notas de Tramo</div>
+    <div class="stage-pill" id="stagePill">Sin tramo</div>
+  </header>
+
+  <!-- TRAMOS -->
+  <section id="v-tramos" class="stack">
+    <h2>Tramos</h2>
+    <div class="card">
+      <b>Importar ruta (My Maps o GPX)</b>
+      <p class="small muted">En My Maps: menú de los tres puntos, «Exportar a KML/KMZ», elige la capa de la ruta y marca «Exportar a un archivo .KML». También vale el KMZ normal y el GPX que exporta RaceChrono.</p>
+      <input type="file" id="kmlFile" accept=".kml,.kmz,.gpx,application/gpx+xml,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz">
+      <div id="kmlPick" class="stack" hidden></div>
+    </div>
+    <div class="card">
+      <b>Grabar circulando con el GPS</b>
+      <p class="small muted">Recorre el tramo con el móvil fijo y la pantalla encendida. Escribe o dicta cada nota al pasar la curva: se coloca 2 s antes y se ajusta a la curva del trazado. Las curvas que no anotes las calcula la app.</p>
+      <div class="row"><button class="primary" data-go="grabar">Ir a grabar</button></div>
+    </div>
+    <h3>Guardados en este móvil</h3>
+    <div id="stageList" class="stagelist"></div>
+    <div class="row">
+      <button id="btnImportJson">Importar copia (.json)</button>
+      <input type="file" id="jsonFile" accept=".json,application/json" hidden>
+    </div>
+  </section>
+
+  <!-- NOTAS -->
+  <section id="v-notas" class="stack" hidden>
+    <h2>Notas</h2>
+    <div class="mapbox" id="mapNotas"><canvas></canvas><div class="mapctl"><button data-z="1.5" aria-label="Acercar">+</button><button data-z="0.667" aria-label="Alejar">−</button><button data-z="0" aria-label="Encuadrar">⤢</button></div></div>
+    <div class="legend" id="legend"></div>
+    <div class="row">
+      <button id="btnRecalc">Recalcular notas</button>
+      <button id="btnAddNote">Añadir aviso</button>
+      <button id="btnExportKml">Exportar KML</button>
+      <button id="btnShare" class="primary">Compartir</button>
+      <button id="btnExportJson">Copia .json</button>
+      <button id="btnExportTxt">Hoja de notas .txt</button>
+    </div>
+    <p class="small muted" id="notesSummary"></p>
+    <ul class="notes" id="noteList"></ul>
+  </section>
+
+  <!-- GRABAR -->
+  <section id="v-grabar" class="stack" hidden>
+    <h2>Grabar con GPS</h2>
+    <div id="gpsWarn"></div>
+    <div class="stats">
+      <div class="stat"><b id="recDist">0 m</b><span>Distancia</span></div>
+      <div class="stat"><b id="recSpd">–</b><span>km/h</span></div>
+      <div class="stat"><b id="recAcc">–</b><span>Precisión</span></div>
+      <div class="stat"><b id="recPts">0</b><span>Puntos</span></div>
+    </div>
+    <div class="mapbox" id="mapRec"><canvas></canvas></div>
+    <div class="row">
+      <button class="big primary" id="btnRec">Empezar</button>
+      <button class="big" id="btnRecStop" disabled>Terminar</button>
+    </div>
+    <h3>Notas (<span id="recNotesN">0</span>)</h3>
+    <div id="recKb"></div>
+    <ul class="notes" id="recList"></ul>
+    <label class="chk"><input type="checkbox" id="recSpeak"> Leer en voz alta las curvas que se van detectando</label>
+  </section>
+
+  <!-- LEER -->
+  <section id="v-leer" class="stack reader" hidden>
+    <h2>Leer en tramo</h2>
+    <div class="row">
+      <span class="tag" id="tagGps">GPS apagado</span>
+      <span class="tag" id="tagRoute">–</span>
+      <span class="tag" id="tagSpd">0 km/h</span>
+      <span class="tag" id="tagKm">0,00 km</span>
+    </div>
+    <div class="now"><span class="lbl">Siguiente nota</span><div class="big" id="rdNow">—</div><div class="distbar"><i id="rdBar"></i></div><span class="small muted" id="rdDist"></span></div>
+    <div class="now next"><span class="lbl">Después</span><div class="big" id="rdNext">—</div></div>
+    <label class="chk"><input type="checkbox" id="ctrlMode"> Pasada de control: confirmar, mover o corregir cada nota</label>
+    <div id="ctrlBox" class="card" hidden>
+      <div class="row"><span class="tag" id="ctrlPend"></span><span class="small muted" id="ctrlKm"></span></div>
+      <div class="now next" style="border-width:1px"><span class="lbl">Última nota leída</span><div class="big" id="ctrlNote">—</div></div>
+      <div class="row"><button class="primary" id="cOk">Bien</button><button id="cMove">Mover aquí</button><button id="cEdit">Corregir</button><button class="danger" id="cDel">Borrar</button></div>
+      <div id="readKb"></div>
+      <p class="small muted" id="ctrlHint"></p>
+    </div>
+    <div class="row">
+      <button class="big primary" id="btnRead">Empezar con GPS</button>
+      <button class="big" id="btnSim">Simular</button>
+    </div>
+    <div class="mapbox" id="mapRead"><canvas></canvas></div>
+    <div class="row">
+      <label class="f">Velocidad máx. simulación<select id="simVmax"><option value="60">60 km/h</option><option value="90">90 km/h</option><option value="120" selected>120 km/h</option><option value="150">150 km/h</option></select></label>
+      <label class="f">Aceleración<select id="simMul"><option value="1">×1 real</option><option value="2">×2</option><option value="4">×4</option></select></label>
+      <button id="btnRepeat">Repetir nota</button>
+    </div>
+  </section>
+
+  <!-- AJUSTES -->
+  <section id="v-ajustes" class="stack" hidden>
+    <h2>Ajustes</h2>
+    <div class="card">
+      <b>Escala de grados por radio</b>
+      <p class="small muted">Radio típico (en metros) de cada grado. Entre dos grados se interpola y, si cae cerca de la mitad, sale un medio. Son valores de partida: calíbralos con tus notas reales.</p>
+      <div class="grades" id="gradeInputs"></div>
+      <div class="row">
+        <label class="f">Horquilla si radio menor de (m)<input type="number" id="o_hairR" min="3" max="30" step="1"></label>
+        <label class="f">No anotar si radio mayor de (m)<input type="number" id="o_maxR" min="100" max="600" step="10"></label>
+        <label class="f">Giro mínimo para anotar (°)<input type="number" id="o_minAng" min="5" max="60" step="1"></label>
+      </div>
+      <div class="row">
+        <label class="f">Medios<select id="o_halfTol"><option value="0">Nunca</option><option value="0.12">Pocos</option><option value="0.2">Normal</option><option value="0.3">Muchos</option></select></label>
+        <label class="f">Formato del medio<select id="o_halfFmt"><option value="half">2 1/2 (dos y medio)</option><option value="slash">3/4 (tres cuatro)</option></select></label>
+        <label class="f">Orden<select id="o_order"><option value="dg">D4 (derecha cuatro)</option><option value="gd">4 der (cuatro derecha)</option></select></label>
+      </div>
+      <div class="row">
+        <label class="f">«Ronda» desde giro (°)<input type="number" id="o_longAng" min="60" max="270" step="5"></label>
+        <label class="f">Enlazar (y / sigue) si hay menos de (m)<input type="number" id="o_link" min="0" max="80" step="5"></label>
+        <label class="f">Contracurva con «a» si hay menos de (m)<input type="number" id="o_linkA" min="0" max="40" step="1"></label>
+        <label class="f">Suavizado del trazado (m)<input type="number" id="o_smooth" min="4" max="40" step="1"></label>
+      </div>
+    </div>
+    <div class="card">
+      <b>Notas que escribes o dictas</b>
+      <div class="row">
+        <label class="f">Retraso al anotar (s)<input type="number" id="o_react" min="0" max="6" step="0.5"></label>
+        <label class="f">Buscar la curva hacia atrás (m)<input type="number" id="o_snapBack" min="0" max="400" step="10"></label>
+        <label class="f">Buscar la curva hacia delante (m)<input type="number" id="o_snapFwd" min="0" max="300" step="10"></label>
+      </div>
+      <label class="f">Rellenar los huecos con curvas calculadas<select id="o_fillAuto"><option value="1">Sí</option><option value="0">No</option></select></label>
+    </div>
+    <div class="card">
+      <b>Lectura en tramo</b>
+      <div class="row">
+        <label class="f">Anticipación (segundos)<input type="number" id="o_leadS" min="1" max="10" step="0.5"></label>
+        <label class="f">Anticipación mínima (m)<input type="number" id="o_leadM" min="10" max="300" step="10"></label>
+        <label class="f">Velocidad de voz<input type="number" id="o_rate" min="0.7" max="2" step="0.1"></label>
+      </div>
+      <label class="f">Voz<select id="o_voice"></select></label>
+      <div class="row"><button id="btnTestVoice">Probar voz</button><button id="btnResetOpts">Valores por defecto</button></div>
+    </div>
+    <p class="small muted">Los tramos se guardan solo en este navegador. Haz copias .json para no perderlos.</p>
+  </section>
+</div>
+
+<nav class="bottom" aria-label="Secciones">
+  <button data-go="tramos" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19c4-1 3-6 8-7s4-6 8-7"/><circle cx="4" cy="19" r="1.5" fill="currentColor"/><path d="M20 5l-2 0M20 5l0 2"/></svg>Tramos</button>
+  <button data-go="notas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>Notas</button>
+  <button data-go="grabar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>Grabar</button>
+  <button data-go="leer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg>Leer</button>
+  <button data-go="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Ajustes</button>
+</nav>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+"use strict";
+/* ================= utilidades ================= */
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const RE = 6371000, D2R = Math.PI/180;
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
+};
+function toast(msg, ms=2600){ const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true, ms); }
+const fmtKm = s => (s/1000).toFixed(2).replace('.',',');
+const uid = () => Math.random().toString(36).slice(2,10);
+
+/* ================= ajustes ================= */
+const DEF = { gradeR:[15,25,40,60,90,140], hairR:12, maxR:220, minAng:15, halfTol:0.2, halfFmt:'half', order:'dg',
+  longAng:130, link:25, linkA:8, react:2, snapBack:150, snapFwd:100, fillAuto:1, smooth:12, leadS:4, leadM:60, rate:1.25, voice:'' };
+let O = Object.assign({}, DEF, store.get('pn_opts', {}));
+function saveOpts(){ store.set('pn_opts', O); }
+
+/* ================= geometría ================= */
+function projector(lat0, lon0){
+  const k = Math.cos(lat0*D2R);
+  return { fwd:(lat,lon)=>[ (lon-lon0)*D2R*RE*k, (lat-lat0)*D2R*RE ],
+           inv:(x,y)=>[ lat0 + y/RE/D2R, lon0 + x/(RE*k)/D2R ] };
+}
+function haversine(a, b){
+  const dLat=(b[0]-a[0])*D2R, dLon=(b[1]-a[1])*D2R;
+  const h=Math.sin(dLat/2)**2+Math.cos(a[0]*D2R)*Math.cos(b[0]*D2R)*Math.sin(dLon/2)**2;
+  return 2*RE*Math.asin(Math.sqrt(h));
+}
+// Remuestrea la polilínea cada `step` metros
+function resample(xy, step){
+  const out=[[xy[0][0],xy[0][1]]]; let carry=0;
+  for(let i=1;i<xy.length;i++){
+    const [x0,y0]=xy[i-1],[x1,y1]=xy[i]; const L=Math.hypot(x1-x0,y1-y0); if(L<1e-6) continue;
+    let d=step-carry;
+    while(d<=L){ out.push([x0+(x1-x0)*d/L, y0+(y1-y0)*d/L]); d+=step; }
+    carry=L-(d-step);
+  }
+  const last=xy[xy.length-1], pl=out[out.length-1];
+  if(Math.hypot(last[0]-pl[0],last[1]-pl[1])>step*0.3) out.push([last[0],last[1]]);
+  return out;
+}
+function gauss(arr, sigma){
+  if(sigma<0.5) return arr.slice();
+  const r=Math.ceil(sigma*3), w=[]; let ws=0;
+  for(let k=-r;k<=r;k++){ const v=Math.exp(-k*k/(2*sigma*sigma)); w.push(v); ws+=v; }
+  return arr.map((_,i)=>{ let s=0,n=0; for(let k=-r;k<=r;k++){ const j=i+k; if(j<0||j>=arr.length) continue; s+=arr[j]*w[k+r]; n+=w[k+r]; } return s/n; });
+}
+
+/* Analiza la ruta [[lat,lon],...] y devuelve puntos remuestreados, curvatura y curvas detectadas */
+const STEP = 4;
+function analyze(latlon, opt=O){
+  const P = projector(latlon[0][0], latlon[0][1]);
+  const raw = latlon.map(p=>P.fwd(p[0],p[1]));
+  const pts = resample(raw, STEP);
+  const n = pts.length;
+  if(n<10) return { pts, ll:pts.map(p=>P.inv(p[0],p[1])), kap:new Array(n).fill(0), corners:[], length:(n-1)*STEP, P };
+  // rumbo con cuerda de ±w puntos
+  const w = Math.max(1, Math.round(opt.smooth/2/STEP));
+  const hd = new Array(n);
+  for(let i=0;i<n;i++){ const a=pts[Math.max(0,i-w)], b=pts[Math.min(n-1,i+w)]; hd[i]=Math.atan2(b[1]-a[1], b[0]-a[0]); }
+  for(let i=1;i<n;i++){ let d=hd[i]-hd[i-1]; while(d>Math.PI){hd[i]-=2*Math.PI; d-=2*Math.PI;} while(d<-Math.PI){hd[i]+=2*Math.PI; d+=2*Math.PI;} }
+  let kap = new Array(n).fill(0);
+  for(let i=1;i<n-1;i++) kap[i]=(hd[i+1]-hd[i-1])/(2*STEP);   // +izquierda, −derecha (rad/m)
+  kap = gauss(kap, opt.smooth/STEP/2);
+  const kTh = 1/opt.maxR;
+  // regiones de mismo signo por encima del umbral
+  let regs=[], cur=null;
+  for(let i=0;i<n;i++){
+    const sg = Math.abs(kap[i])>kTh ? Math.sign(kap[i]) : 0;
+    if(sg && cur && cur.sg===sg){ cur.b=i; }
+    else { if(cur) regs.push(cur); cur = sg ? {sg,a:i,b:i} : null; }
+  }
+  if(cur) regs.push(cur);
+  // fusiona regiones del mismo sentido separadas por poco
+  const merged=[];
+  for(const r of regs){ const p=merged[merged.length-1]; if(p && p.sg===r.sg && (r.a-p.b)*STEP<=16) p.b=r.b; else merged.push({...r}); }
+  const corners=[];
+  for(const r of merged){
+    let ang=0, peak=0, pi=r.a;
+    for(let i=r.a;i<=r.b;i++){ ang+=kap[i]*STEP; if(Math.abs(kap[i])>peak){peak=Math.abs(kap[i]); pi=i;} }
+    const angDeg=Math.abs(ang)/D2R;
+    if(angDeg<opt.minAng) continue;
+    const len=(r.b-r.a)*STEP;
+    const span=r.b-r.a, cut=Math.max(1,Math.round(span*0.4));
+    const pk=(a,b)=>{ let m=0; for(let i=a;i<=b;i++) m=Math.max(m,Math.abs(kap[i])); return m; };
+    const kin=pk(r.a, r.a+cut), kout=pk(r.b-cut, r.b);
+    corners.push({ a:r.a, b:r.b, s:r.a*STEP, sEnd:r.b*STEP, dir: r.sg>0?'izq':'der', ang:angDeg, len,
+      R:1/peak, Rin:1/Math.max(kin,1e-6), Rout:1/Math.max(kout,1e-6), apex:pi });
+  }
+  return { pts, ll:pts.map(p=>P.inv(p[0],p[1])), kap, corners, length:(n-1)*STEP, P };
+}
+
+/* Grado fraccional a partir del radio (interpolación logarítmica entre los radios de referencia) */
+function gradeOf(R, opt=O){
+  const g=opt.gradeR;
+  if(R<=g[0]) return 1;
+  if(R>=g[5]) return 6;
+  for(let i=0;i<5;i++){ if(R<=g[i+1]){ const t=Math.log(R/g[i])/Math.log(g[i+1]/g[i]); return i+1+t; } }
+  return 6;
+}
+function quantize(gf, opt=O){
+  const lo=Math.floor(gf), fr=gf-lo;
+  if(opt.halfTol>0 && lo<6 && Math.abs(fr-0.5)<=opt.halfTol) return lo+0.5;
+  return Math.min(6, Math.max(1, Math.round(gf)));
+}
+const DIST_STEPS=[20,30,40,50,60,70,80,100,120,150,200,250,300,350,400,500,600,700,800,1000];
+function roundDist(d){ let best=DIST_STEPS[0]; for(const v of DIST_STEPS) if(Math.abs(v-d)<Math.abs(best-d)) best=v; if(d>1100) best=Math.round(d/100)*100; return best; }
+
+/* Convierte curvas en notas */
+function buildNotes(an, opt=O, keepAvisos=[]){
+  const notes=[];
+  for(const c of an.corners){
+    const hair = c.R<opt.hairR || (c.ang>=135 && c.R<opt.hairR*1.6);
+    const gIn=quantize(gradeOf(c.Rin,opt),opt), gOut=quantize(gradeOf(c.Rout,opt),opt), gMin=quantize(gradeOf(c.R,opt),opt);
+    const mods=[]; let grade=gMin;
+    if(!hair){
+      if(gIn-gOut>=1){ grade=gIn; mods.push('cierra'); }
+      else if(gOut-gIn>=1){ grade=gIn; mods.push('abre'); }
+      if(c.ang>=opt.longAng) mods.unshift('ronda');
+    }
+    const ll=an.ll[c.a];
+    notes.push({ id:uid(), kind:'curva', s:c.s, sEnd:c.sEnd, dir:c.dir, grade: hair?null:grade, hair, mods,
+      R:Math.round(c.R), ang:Math.round(c.ang), lat:ll[0], lon:ll[1], dist:null, link:false, custom:null });
+  }
+  for(const a of keepAvisos){ notes.push(Object.assign({}, a)); }
+  notes.sort((x,y)=>x.s-y.s);
+  linkDistances(notes, opt);
+  return notes;
+}
+function linkDistances(notes, opt=O){
+  const curv=notes.filter(n=>n.kind==='curva');
+  for(let i=0;i<curv.length;i++){
+    const c=curv[i], nx=curv[i+1];
+    if(c.linkFixed) continue;
+    c.dist=null; c.link=false; c.linkWord=null;
+    if(!nx) continue;
+    const gap=nx.s-c.sEnd;
+    if(gap<opt.link){ c.link=true; c.linkWord = nx.dir===c.dir ? 'y' : (gap<=opt.linkA ? 'a' : 'sigue'); }
+    else c.dist=roundDist(gap);
+  }
+}
+
+/* ================= texto de la nota ================= */
+const NUM=['cero','uno','dos','tres','cuatro','cinco','seis'];
+function gradeStr(g, spoken){
+  if(g==null) return '';
+  const lo=Math.floor(g), half=g-lo>0.25;
+  if(!half) return spoken? NUM[lo] : String(lo);
+  if(O.halfFmt==='slash') return spoken? `${NUM[lo]} ${NUM[lo+1]}` : `${lo}/${lo+1}`;
+  return spoken? `${NUM[lo]} y medio` : `${lo} 1/2`;
+}
+function noteText(n, spoken=false){
+  if(n.custom) return spoken ? sayText(n.custom) : n.custom;
+  if(n.kind==='aviso') return n.label;
+  const dir = spoken ? (n.dir==='izq' ? 'izquierda' : 'derecha') : (n.dir==='izq' ? 'I' : 'D');
+  const sep = spoken ? ' ' : '';
+  let core;
+  if(n.hair) core = `horquilla ${spoken?dir:(n.dir==='izq'?'izquierda':'derecha')}`;
+  else core = O.order==='gd' ? `${gradeStr(n.grade,spoken)} ${spoken?dir:(n.dir==='izq'?'izq':'der')}` : `${dir}${sep}${gradeStr(n.grade,spoken)}`;
+  const pre = n.mods.filter(m=>m==='ronda'), post = n.mods.filter(m=>m!=='ronda');
+  let t=[...pre, core, ...post].join(' ');
+  if(n.link) t+=' '+(n.linkWord||'y');
+  else if(n.dist) t+= spoken? `, ${n.dist}` : `  ${n.dist}`;
+  return t;
+}
+function gradeColor(n){
+  if(n.kind==='curva' && !n.hair && n.grade==null) return 'var(--gA)';
+  if(n.kind==='aviso') return 'var(--gA)';
+  if(n.hair) return 'var(--gH)';
+  return `var(--g${Math.min(6,Math.max(1,Math.floor(n.grade)))})`;
+}
+function cssVar(v){ const m=/var\((--[\w-]+)\)/.exec(v); return m? getComputedStyle(document.documentElement).getPropertyValue(m[1]).trim() : v; }
+
+/* ================= tramos ================= */
+let stages = store.get('pn_stages', []);
+let curId = store.get('pn_cur', null);
+let cur = null;      // tramo activo
+let AN = null;       // análisis del tramo activo
+function saveStages(){ if(!store.set('pn_stages', stages)) toast('No se ha podido guardar en este navegador'); store.set('pn_cur', curId); }
+function decimate(ll, minD=3){ const o=[ll[0]]; for(const p of ll){ if(haversine(o[o.length-1],p)>=minD) o.push(p); } return o; }
+function newStage(name, latlon, source, avisos=[]){
+  const st={ id:uid(), name, source, created:Date.now(), track:decimate(latlon).map(p=>[+p[0].toFixed(6),+p[1].toFixed(6)]), notes:[], example:false };
+  const an=analyze(st.track);
+  st.notes=buildNotes(an, O, avisos);
+  stages.unshift(st); curId=st.id; saveStages(); setCurrent(st.id);
+  return st;
+}
+function setCurrent(id){
+  cur=stages.find(s=>s.id===id)||null; curId=cur?cur.id:null; store.set('pn_cur',curId);
+  AN = cur ? analyze(cur.track) : null;
+  $('#stagePill').textContent = cur ? `${cur.name} · ${fmtKm(AN.length)} km` : 'Sin tramo';
+  renderStageList(); renderNotes(); resetReader();
+  maps.notas.fit(); maps.read.fit();
+}
+function renderStageList(){
+  const box=$('#stageList'); box.innerHTML='';
+  if(!stages.length){ box.innerHTML='<p class="muted small">No hay tramos guardados todavía. Importa un KML o graba uno.</p>'; return; }
+  for(const s of stages){
+    const el=document.createElement('div'); el.className='stageitem'+(s.id===curId?' act':'');
+    const curvas=s.notes.filter(n=>n.kind==='curva').length;
+    el.innerHTML=`<div class="grow"><div class="nm"></div><div class="small muted">${s.source==='gps'?'Grabado con GPS':'Importado de My Maps'}${s.example?' · ejemplo':''} · ${curvas} curvas</div></div>`;
+    el.querySelector('.nm').textContent=s.name;
+    const open=document.createElement('button'); open.textContent='Abrir'; open.onclick=()=>{ setCurrent(s.id); go('notas'); };
+    const del=document.createElement('button'); del.className='danger'; del.textContent='Borrar';
+    del.onclick=()=>{ if(del.dataset.armed){ stages=stages.filter(x=>x.id!==s.id); if(curId===s.id) curId=stages[0]?.id||null; saveStages(); setCurrent(curId); } else { del.dataset.armed=1; del.textContent='¿Seguro?'; setTimeout(()=>{del.textContent='Borrar'; delete del.dataset.armed;},3000); } };
+    el.append(open, del); box.append(el);
+  }
+}
+
+/* ================= KML / KMZ ================= */
+async function unzipFirstKml(buf){
+  const dv=new DataView(buf); let e=-1;
+  for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-65557);i--) if(dv.getUint32(i,true)===0x06054b50){e=i;break;}
+  if(e<0) throw new Error('El KMZ no es un ZIP válido');
+  const cnt=dv.getUint16(e+10,true); let off=dv.getUint32(e+16,true);
+  const files=[];
+  for(let k=0;k<cnt;k++){
+    const method=dv.getUint16(off+10,true), csize=dv.getUint32(off+20,true), nl=dv.getUint16(off+28,true), xl=dv.getUint16(off+30,true), cl=dv.getUint16(off+32,true), lho=dv.getUint32(off+42,true);
+    const name=new TextDecoder().decode(new Uint8Array(buf,off+46,nl));
+    files.push({name,method,csize,lho}); off+=46+nl+xl+cl;
+  }
+  const f=files.find(f=>/\.kml$/i.test(f.name)); if(!f) throw new Error('El KMZ no contiene ningún .kml');
+  const lnl=dv.getUint16(f.lho+26,true), lxl=dv.getUint16(f.lho+28,true);
+  const data=new Uint8Array(buf, f.lho+30+lnl+lxl, f.csize);
+  if(f.method===0) return new TextDecoder().decode(data);
+  if(typeof DecompressionStream==='undefined') throw new Error('Este navegador no abre KMZ; exporta como .KML');
+  const ds=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return await new Response(ds).text();
+}
+function parseKml(text){
+  const doc=new DOMParser().parseFromString(text,'application/xml');
+  if(doc.getElementsByTagName('parsererror').length) throw new Error('El archivo no es un KML ni un GPX válido');
+  if(doc.documentElement.localName==='gpx'){
+    const g=[]; const nm=el=>[...el.children].find(c=>c.localName==='name')?.textContent.trim();
+    for(const [tag,pt] of [['trk','trkpt'],['rte','rtept']]) for(const el of doc.getElementsByTagNameNS('*',tag)){
+      const pts=[...el.getElementsByTagNameNS('*',pt)].map(p=>[+p.getAttribute('lat'),+p.getAttribute('lon')]).filter(a=>isFinite(a[0])&&isFinite(a[1]));
+      if(pts.length>=2) g.push({name:nm(el)||(tag==='trk'?'Track':'Ruta'), pts});
+    }
+    const md=doc.getElementsByTagNameNS('*','metadata')[0]; return {docName: md && nm(md), lines:g};
+  }
+  if(doc.getElementsByTagNameNS('*','NetworkLink').length && !doc.getElementsByTagNameNS('*','coordinates').length)
+    throw new Error('Este KML es solo un enlace. En My Maps marca «Exportar a un archivo .KML» y desmarca «Mantener datos actualizados».');
+  const lines=[];
+  const nameOf=el=>{ let p=el; while(p && p.localName!=='Placemark') p=p.parentNode; const nm=p && [...p.children].find(c=>c.localName==='name'); return nm? nm.textContent.trim() : 'Línea'; };
+  for(const ls of doc.getElementsByTagNameNS('*','LineString')){
+    const c=[...ls.children].find(x=>x.localName==='coordinates'); if(!c) continue;
+    const pts=c.textContent.trim().split(/\s+/).map(t=>t.split(',').map(Number)).filter(a=>a.length>=2&&isFinite(a[0])&&isFinite(a[1])).map(a=>[a[1],a[0]]);
+    if(pts.length>=2) lines.push({name:nameOf(ls), pts});
+  }
+  for(const tr of doc.getElementsByTagNameNS('*','Track')){
+    const pts=[...tr.children].filter(x=>x.localName==='coord').map(x=>x.textContent.trim().split(/\s+/).map(Number)).map(a=>[a[1],a[0]]);
+    if(pts.length>=2) lines.push({name:nameOf(tr), pts});
+  }
+  const docName=[...(doc.getElementsByTagNameNS('*','Document')[0]?.children||[])].find(c=>c.localName==='name')?.textContent.trim();
+  return {docName, lines};
+}
+function lineLen(pts){ let L=0; for(let i=1;i<pts.length;i++) L+=haversine(pts[i-1],pts[i]); return L; }
+$('#kmlFile').addEventListener('change', async ev=>{
+  const f=ev.target.files[0]; if(!f) return;
+  const box=$('#kmlPick'); box.hidden=false; box.innerHTML='<p class="small muted">Leyendo…</p>';
+  try{
+    const buf=await f.arrayBuffer();
+    const isZip=new Uint8Array(buf,0,2)[0]===0x50 && new Uint8Array(buf,0,2)[1]===0x4b;
+    const txt=isZip? await unzipFirstKml(buf) : new TextDecoder().decode(buf);
+    const {docName, lines}=parseKml(txt);
+    if(!lines.length) throw new Error('No hay ninguna línea en el archivo. En My Maps, la ruta debe ser una línea dibujada o una ruta con indicaciones.');
+    lines.forEach(l=>l.len=lineLen(l.pts));
+    const longest=lines.reduce((a,b)=>b.len>a.len?b:a);
+    box.innerHTML='';
+    const nm=document.createElement('label'); nm.className='f'; nm.innerHTML='Nombre del tramo<input id="kmlName">'; box.append(nm);
+    $('#kmlName').value=(docName||f.name.replace(/\.(kml|kmz|gpx)$/i,'')).slice(0,60);
+    const sel=document.createElement('label'); sel.className='f'; sel.innerHTML='Línea a usar<select id="kmlLine"></select>'; box.append(sel);
+    lines.forEach((l,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=`${l.name} · ${fmtKm(l.len)} km`; if(l===longest) o.selected=true; $('#kmlLine').append(o); });
+    if(lines.length>1){ const o=document.createElement('option'); o.value='all'; o.textContent='Unir todas en orden'; $('#kmlLine').append(o); }
+    const rv=document.createElement('label'); rv.className='chk'; rv.innerHTML='<input type="checkbox" id="kmlRev"> Recorrer en sentido contrario'; box.append(rv);
+    const b=document.createElement('button'); b.className='primary'; b.textContent='Generar notas'; box.append(b);
+    b.onclick=()=>{
+      const v=$('#kmlLine').value; let pts = v==='all' ? lines.flatMap(l=>l.pts) : lines[+v].pts.slice();
+      if($('#kmlRev').checked) pts.reverse();
+      newStage($('#kmlName').value||'Tramo', pts, 'kml'); box.hidden=true; ev.target.value=''; go('notas'); toast('Notas generadas');
+    };
+  }catch(err){ box.innerHTML=''; const w=document.createElement('div'); w.className='warn err'; w.textContent=err.message; box.append(w); }
+});
+
+/* ================= copia JSON / exportar ================= */
+async function saveFile(filename, text, mime){
+  try{ if(window.claude && claude.use){ const d=await claude.use('downloads'); if(d){ await d.save({filename, data:new Blob([text],{type:mime})}); return; } } }
+  catch(e){ if(e && e.code==='declined') return; }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:mime})); a.download=filename; document.body.append(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},1000);
+}
+const safeName = s => s.replace(/[^\w\-áéíóúñü ]+/gi,'').trim().replace(/\s+/g,'_')||'tramo';
+$('#btnShare').onclick=async()=>{
+  if(!cur) return;
+  const fn=safeName(cur.name)+'.json', blob=new Blob([JSON.stringify(cur)],{type:'application/json'});
+  const txt=`${cur.name} (${fmtKm(AN.length)} km, ${cur.notes.length} notas). Ábrelo en Notas de Tramo con «Importar copia».`;
+  try{
+    const file=new File([blob], fn, {type:'application/json'});
+    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:cur.name, text:txt}); return; }
+  }catch(e){ if(e && e.name==='AbortError') return; }
+  toast('Aquí no se puede compartir directamente: guarda la copia .json y envíala.', 5000);
+  saveFile(fn, JSON.stringify(cur), 'application/json');
+};
+$('#btnExportJson').onclick=()=>{ if(cur) saveFile(safeName(cur.name)+'.json', JSON.stringify(cur), 'application/json'); };
+$('#btnExportTxt').onclick=()=>{ if(!cur) return; const L=[`${cur.name} — ${fmtKm(AN.length)} km`,''];
+  cur.notes.forEach(n=>L.push(`${fmtKm(n.s).padStart(6)}  ${noteText(n)}`)); saveFile(safeName(cur.name)+'_notas.txt', L.join('\n'), 'text/plain'); };
+$('#btnExportKml').onclick=()=>{ if(!cur) return;
+  const esc=s=>String(s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+  const pm=cur.notes.map(n=>`<Placemark><name>${esc(noteText(n))}</name><description>km ${fmtKm(n.s)}${n.R?` · R≈${n.R} m · ${n.ang}°`:''}</description><Point><coordinates>${n.lon},${n.lat},0</coordinates></Point></Placemark>`).join('\n');
+  const line=`<Placemark><name>${esc(cur.name)}</name><LineString><coordinates>${cur.track.map(p=>p[1]+','+p[0]+',0').join(' ')}</coordinates></LineString></Placemark>`;
+  saveFile(safeName(cur.name)+'_notas.kml', `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${esc(cur.name)} notas</name>\n${line}\n${pm}\n</Document></kml>`, 'application/vnd.google-earth.kml+xml');
+};
+$('#btnImportJson').onclick=()=>$('#jsonFile').click();
+$('#jsonFile').addEventListener('change', async ev=>{
+  const f=ev.target.files[0]; if(!f) return;
+  try{ const st=JSON.parse(await f.text()); if(!st.track||!st.notes) throw 0; st.id=uid(); stages.unshift(st); saveStages(); setCurrent(st.id); go('notas'); toast('Tramo importado'); }
+  catch(e){ toast('El archivo no es una copia de esta app'); }
+  ev.target.value='';
+});
+
+/* ================= lista de notas y edición ================= */
+let selNote=null;
+function renderNotes(){
+  const ul=$('#noteList'); ul.innerHTML='';
+  if(!cur){ $('#notesSummary').textContent='Abre o crea un tramo para ver sus notas.'; maps.notas.draw(); return; }
+  const cv=cur.notes.filter(n=>n.kind==='curva');
+  const hist={}; cv.forEach(n=>{ const k=n.hair?'H':Math.floor(n.grade); hist[k]=(hist[k]||0)+1; });
+  $('#notesSummary').textContent=`${cv.length} curvas en ${fmtKm(AN.length)} km · `+[1,2,3,4,5,6].map(g=>`${g}: ${hist[g]||0}`).join(' · ')+(hist.H?` · horquillas: ${hist.H}`:'');
+  cur.notes.forEach(n=>{
+    const li=document.createElement('li'); li.className='note'+(n.id===selNote?' sel':''); li.dataset.id=n.id;
+    const b=n.kind==='aviso'?'!':(n.hair?'H':gradeStr(n.grade));
+    li.innerHTML=`<span class="km">${fmtKm(n.s)}${n.ok?' ✓':''}${n.src==='manual'?'<small>tuya</small>':''}</span><span class="txt"></span><span class="badge" style="background:${gradeColor(n)}">${b}</span>`;
+    li.querySelector('.txt').textContent=noteText(n);
+    li.onclick=e=>{ if(e.target.closest('.editor')) return; selNote = selNote===n.id?null:n.id; renderNotes(); maps.notas.focus(n); };
+    if(n.id===selNote) li.append(editorFor(n));
+    ul.append(li);
+  });
+  maps.notas.draw();
+}
+function editorFor(n){
+  const ed=document.createElement('div'); ed.className='editor';
+  if(n.kind==='curva'){
+    ed.innerHTML=`<div class="small muted">Calculado: radio ≈ ${n.R} m, giro ${n.ang}°</div>
+    <div class="row">
+      <label class="f">Sentido<select data-k="dir"><option value="izq">Izquierda</option><option value="der">Derecha</option></select></label>
+      <label class="f">Grado<select data-k="grade">${['H',1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6].map(g=>`<option value="${g}">${g==='H'?'Horquilla':gradeStr(g)}</option>`).join('')}</select></label>
+    </div>
+    <div class="row">${['ronda','abre','cierra','no cortar','cuidado','estrecha'].map(m=>`<label class="chk"><input type="checkbox" data-m="${m}">${m}</label>`).join('')}</div>
+    <label class="f">Enlace con la siguiente<select data-k="lnk"><option value="auto">Automático</option><option value="dist">Distancia</option><option value="y">y</option><option value="a">a</option><option value="sigue">sigue</option></select></label>`;
+    $('[data-k=dir]',ed).value=n.dir; $('[data-k=grade]',ed).value=n.hair?'H':String(n.grade);
+    $('[data-k=lnk]',ed).value=n.linkFixed?(n.link?n.linkWord:'dist'):'auto';
+    $$('[data-m]',ed).forEach(c=>c.checked=n.mods.includes(c.dataset.m));
+  }
+  const tx=document.createElement('label'); tx.className='f'; tx.innerHTML='Texto propio (opcional, sustituye al generado)<input data-k="custom">'; ed.append(tx);
+  $('[data-k=custom]',ed).value=n.custom||'';
+  const row=document.createElement('div'); row.className='row';
+  const ok=document.createElement('button'); ok.className='primary'; ok.textContent='Guardar';
+  const say=document.createElement('button'); say.textContent='Escuchar';
+  const del=document.createElement('button'); del.className='danger'; del.textContent='Borrar nota';
+  row.append(ok,say,del); ed.append(row);
+  const apply=()=>{
+    if(n.kind==='curva'){
+      n.dir=$('[data-k=dir]',ed).value; const g=$('[data-k=grade]',ed).value; n.hair=g==='H'; n.grade=n.hair?null:+g;
+      const order=['ronda','abre','cierra','no cortar','cuidado','estrecha']; n.mods=order.filter(m=>$(`[data-m="${m}"]`,ed)?.checked);
+      const lk=$('[data-k=lnk]',ed).value; n.linkFixed = lk!=='auto';
+      if(lk==='dist'){ n.link=false; n.linkWord=null; } else if(lk!=='auto'){ n.link=true; n.linkWord=lk; n.dist=null; }
+      linkDistances(cur.notes);
+      if(lk==='dist' && n.dist==null){ const nx=cur.notes.filter(x=>x.kind==='curva').find(x=>x.s>n.s); if(nx) n.dist=roundDist(Math.max(1,nx.s-n.sEnd)); }
+    }
+    n.custom=$('[data-k=custom]',ed).value.trim()||null;
+    if(n.custom){ n.custom=normalizeNote(n.custom); n.src='manual'; applyParsed(n); }
+  };
+  ok.onclick=()=>{ apply(); saveStages(); renderNotes(); toast('Nota guardada'); };
+  say.onclick=()=>{ apply(); speak(noteText(n,true), true); };
+  del.onclick=()=>{ cur.notes=cur.notes.filter(x=>x!==n); linkDistances(cur.notes); selNote=null; saveStages(); renderNotes(); };
+  return ed;
+}
+$('#btnRecalc').onclick=e=>{
+  const b=e.currentTarget; if(!cur) return;
+  if(!b.dataset.armed){ b.dataset.armed=1; b.textContent='Se perderán tus cambios en curvas. ¿Seguro?'; setTimeout(()=>{b.textContent='Recalcular notas'; delete b.dataset.armed;},4000); return; }
+  delete b.dataset.armed; b.textContent='Recalcular notas';
+  cur.notes=dedupe(buildNotes(AN, O, cur.notes.filter(n=>n.kind==='aviso'||n.src==='manual'))); linkDistances(cur.notes); saveStages(); renderNotes(); toast('Notas recalculadas con los ajustes actuales');
+};
+const AVISOS=['Cuidado','Salto','Cresta','No cortar','Piso roto','Estrecha','Grava','Cruce','Puente','Badén','Stop'];
+$('#btnAddNote').onclick=()=>{
+  if(!cur) return;
+  const s = selNote ? (cur.notes.find(n=>n.id===selNote)?.s ?? 0) - 1 : 0;
+  addAviso('Cuidado', Math.max(0,s));
+};
+function addAviso(label, s){
+  const i=Math.min(AN.ll.length-1, Math.max(0, Math.round(s/STEP)));
+  const n={ id:uid(), kind:'aviso', label, s, sEnd:s, lat:AN.ll[i][0], lon:AN.ll[i][1], custom:null, mods:[] };
+  cur.notes.push(n); cur.notes.sort((a,b)=>a.s-b.s); selNote=n.id; saveStages(); renderNotes();
+}
+
+/* ================= mapa (canvas, sin teselas) ================= */
+function makeMap(boxSel, getData){
+  const box=$(boxSel), cv=$('canvas',box), ctx=cv.getContext('2d');
+  const m={ cx:0, cy:0, sc:1, follow:false, pos:null, track:null };
+  function size(){ const r=cv.getBoundingClientRect(); const dpr=window.devicePixelRatio||1; if(r.width<1) return false; cv.width=r.width*dpr; cv.height=r.height*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); m.w=r.width; m.h=r.height; return true; }
+  m.fit=()=>{ const d=getData(); const pts=d.pts; if(!pts||!pts.length||!size()) { m.draw(); return; }
+    let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; for(const p of pts){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]);}
+    m.cx=(x0+x1)/2; m.cy=(y0+y1)/2; m.sc=Math.min((m.w-30)/Math.max(x1-x0,50),(m.h-30)/Math.max(y1-y0,50)); m.draw(); };
+  m.focus=n=>{ const d=getData(); if(!d.P) return; const [x,y]=d.P.fwd(n.lat,n.lon); m.cx=x; m.cy=y; m.sc=Math.max(m.sc, 1.2); m.draw(); };
+  m.draw=()=>{ if(!size()) return; ctx.clearRect(0,0,m.w,m.h);
+    const d=getData(); const S=(x,y)=>[m.w/2+(x-m.cx)*m.sc, m.h/2-(y-m.cy)*m.sc];
+    if(m.follow && m.pos){ m.cx=m.pos[0]; m.cy=m.pos[1]; }
+    const fg=cssVar('var(--muted)');
+    if(d.pts && d.pts.length>1){ ctx.lineWidth=4; ctx.strokeStyle=fg; ctx.lineJoin='round'; ctx.beginPath(); d.pts.forEach((p,i)=>{const [a,b]=S(p[0],p[1]); i?ctx.lineTo(a,b):ctx.moveTo(a,b);}); ctx.stroke();
+      const s0=S(d.pts[0][0],d.pts[0][1]); ctx.fillStyle=cssVar('var(--ok)'); ctx.beginPath(); ctx.arc(s0[0],s0[1],6,0,7); ctx.fill(); }
+    if(d.notes && d.pts){ for(const n of d.notes){ if(n.kind!=='curva') continue; const a=Math.round(n.s/STEP), b=Math.round(n.sEnd/STEP);
+        ctx.strokeStyle=cssVar(gradeColor(n)); ctx.lineWidth=n.id===selNote?9:6; ctx.beginPath();
+        for(let i=a;i<=b&&i<d.pts.length;i++){ const [x,y]=S(d.pts[i][0],d.pts[i][1]); i===a?ctx.moveTo(x,y):ctx.lineTo(x,y);} ctx.stroke(); }
+      if(m.sc>0.6){ ctx.font='600 12px '+getComputedStyle(document.body).fontFamily; ctx.fillStyle=cssVar('var(--fg)');
+        for(const n of d.notes){ const [x,y]=S(...d.P.fwd(n.lat,n.lon)); if(x<-20||y<-20||x>m.w+20||y>m.h+20) continue; ctx.fillText(n.kind==='aviso'?n.label:(n.hair?'H':gradeStr(n.grade)), x+6, y-6); } }
+      for(const n of d.notes){ if(n.kind!=='aviso') continue; const [x,y]=S(...d.P.fwd(n.lat,n.lon)); ctx.fillStyle=cssVar('var(--gA)'); ctx.beginPath(); ctx.arc(x,y,5,0,7); ctx.fill(); } }
+    if(d.track && d.track.length>1){ ctx.strokeStyle=cssVar('var(--accent)'); ctx.lineWidth=3; ctx.beginPath(); d.track.forEach((p,i)=>{const [a,b]=S(p[0],p[1]); i?ctx.lineTo(a,b):ctx.moveTo(a,b);}); ctx.stroke(); }
+    if(m.pos){ const [x,y]=S(m.pos[0],m.pos[1]); ctx.fillStyle=cssVar('var(--accent)'); ctx.strokeStyle=cssVar('var(--fg)'); ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y,8,0,7); ctx.fill(); ctx.stroke(); }
+    if(!d.pts || d.pts.length<2){ ctx.fillStyle=fg; ctx.font='14px sans-serif'; ctx.textAlign='center'; ctx.fillText(d.empty||'Sin ruta', m.w/2, m.h/2); ctx.textAlign='left'; }
+  };
+  // arrastrar y pellizcar
+  const ptrs=new Map(); let last=null;
+  cv.addEventListener('pointerdown',e=>{ cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,[e.clientX,e.clientY]); m.follow=false; });
+  cv.addEventListener('pointermove',e=>{ if(!ptrs.has(e.pointerId)) return; const p=ptrs.get(e.pointerId); const np=[e.clientX,e.clientY];
+    if(ptrs.size===1){ m.cx-=(np[0]-p[0])/m.sc; m.cy+=(np[1]-p[1])/m.sc; }
+    else { const o=[...ptrs.entries()].find(([k])=>k!==e.pointerId)[1]; const d0=Math.hypot(p[0]-o[0],p[1]-o[1]), d1=Math.hypot(np[0]-o[0],np[1]-o[1]); if(d0>0) m.sc*=d1/d0; }
+    ptrs.set(e.pointerId,np); m.draw(); });
+  const up=e=>ptrs.delete(e.pointerId); cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
+  cv.addEventListener('wheel',e=>{ e.preventDefault(); m.sc*=e.deltaY<0?1.2:1/1.2; m.draw(); },{passive:false});
+  $$('[data-z]',box).forEach(b=>b.onclick=()=>{ const z=+b.dataset.z; if(!z) m.fit(); else { m.sc*=z; m.draw(); } });
+  return m;
+}
+const maps={
+  notas: makeMap('#mapNotas', ()=>({ pts:AN?.pts, notes:cur?.notes, P:AN?.P, empty:'Sin tramo abierto' })),
+  rec:   makeMap('#mapRec',   ()=>({ pts:REC.xy, P:REC.P, empty:'Pulsa Empezar para grabar' })),
+  read:  makeMap('#mapRead',  ()=>({ pts:AN?.pts, notes:cur?.notes, P:AN?.P, empty:'Sin tramo abierto' })),
+};
+window.addEventListener('resize',()=>{ Object.values(maps).forEach(m=>m.draw()); });
+
+/* ================= voz ================= */
+let voices=[];
+function loadVoices(){
+  if(!('speechSynthesis' in window)) return;
+  voices=speechSynthesis.getVoices().filter(v=>/^es/i.test(v.lang));
+  voices.sort((a,b)=>(b.lang==='es-ES')-(a.lang==='es-ES'));
+  const sel=$('#o_voice'); sel.innerHTML='';
+  if(!voices.length){ const o=document.createElement('option'); o.textContent='Voz española del sistema'; o.value=''; sel.append(o); return; }
+  voices.forEach(v=>{ const o=document.createElement('option'); o.value=v.name; o.textContent=`${v.name} (${v.lang})`; sel.append(o); });
+  sel.value=O.voice && voices.some(v=>v.name===O.voice) ? O.voice : voices[0].name;
+}
+if('speechSynthesis' in window){ loadVoices(); speechSynthesis.onvoiceschanged=loadVoices; }
+function speak(text, interrupt=false){
+  if(!('speechSynthesis' in window)) return;
+  if(interrupt) speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text); u.lang='es-ES'; u.rate=O.rate;
+  const v=voices.find(v=>v.name===O.voice)||voices[0]; if(v) u.voice=v;
+  u.onend=()=>{ speakingUntil=Date.now()+500; };
+  speechSynthesis.speak(u);
+}
+
+/* ================= wake lock ================= */
+let wl=null, wlWanted=false;
+async function keepAwake(on){ wlWanted=on; try{ if(on && !wl && navigator.wakeLock){ wl=await navigator.wakeLock.request('screen'); wl.addEventListener('release',()=>wl=null); } if(!on && wl){ await wl.release(); wl=null; } }catch(e){} }
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && wlWanted) keepAwake(true); });
+
+/* ================= GPS ================= */
+function gpsErrorText(e){
+  if(e.code===1) return 'No hay permiso para usar la ubicación. Si estás viendo la app dentro de Claude, el GPS está bloqueado ahí: ábrela desde su dirección propia en el navegador del móvil. Si ya es así, da permiso de ubicación al navegador.';
+  if(e.code===2) return 'No se obtiene posición. Comprueba que la ubicación del móvil está activada y que hay cielo despejado.';
+  return 'El GPS no responde todavía. Sigue intentándolo.';
+}
+const GEO_OPTS={ enableHighAccuracy:true, maximumAge:0, timeout:15000 };
+
+/* ================= grabación ================= */
+const REC={ on:false, watch:null, ll:[], xy:[], t:[], cum:[], notes:[], P:null, dist:0, marks:[], lastSpoken:0 };
+$('#btnRec').onclick=()=>{
+  if(REC.on) return;
+  if(!navigator.geolocation){ $('#gpsWarn').innerHTML='<div class="warn err">Este navegador no tiene GPS.</div>'; return; }
+  Object.assign(REC,{ on:true, ll:[], xy:[], t:[], cum:[], notes:[], P:null, dist:0, marks:[], lastSpoken:0 }); renderRecList();
+  $('#gpsWarn').innerHTML='<div class="warn">Buscando señal GPS…</div>';
+  $('#btnRec').disabled=true; $('#btnRecStop').disabled=false; $$('[data-mark]').forEach(b=>b.disabled=false);
+  keepAwake(true);
+  REC.watch=navigator.geolocation.watchPosition(onRecPos, e=>{ $('#gpsWarn').innerHTML=`<div class="warn err"></div>`; $('#gpsWarn .warn').textContent=gpsErrorText(e); if(e.code===1) stopRec(false); }, GEO_OPTS);
+};
+function onRecPos(p){
+  const c=p.coords; $('#recAcc').textContent=Math.round(c.accuracy)+' m'; $('#recSpd').textContent=c.speed!=null?Math.round(c.speed*3.6):'–';
+  if(c.accuracy>30){ $('#gpsWarn').innerHTML='<div class="warn">Precisión baja, esperando una señal mejor…</div>'; return; }
+  $('#gpsWarn').innerHTML='';
+  const ll=[c.latitude,c.longitude];
+  if(REC.ll.length){ const d=haversine(REC.ll[REC.ll.length-1],ll); if(d<Math.max(2,c.accuracy*0.3)) return; REC.dist+=d; }
+  if(!REC.P) REC.P=projector(ll[0],ll[1]);
+  REC.ll.push(ll); REC.xy.push(REC.P.fwd(ll[0],ll[1])); REC.t.push(p.timestamp||Date.now()); REC.cum.push(REC.dist);
+  $('#recDist').textContent=REC.dist<1000?Math.round(REC.dist)+' m':fmtKm(REC.dist)+' km'; $('#recPts').textContent=REC.ll.length;
+  maps.rec.pos=REC.xy[REC.xy.length-1]; maps.rec.follow=true; if(maps.rec.sc<0.5) maps.rec.sc=1.2; maps.rec.draw();
+  // lectura de curvas detectadas sobre la marcha (se anuncian cuando ya se han pasado)
+  if($('#recSpeak').checked && REC.ll.length>20 && REC.ll.length%5===0){
+    const an=analyze(REC.ll.slice(-120)); const done=an.corners.filter(cn=>an.length-cn.sEnd>25);
+    const last=done[done.length-1]; if(last){ const abs=REC.dist-(an.length-last.sEnd); if(abs>REC.lastSpoken+10){ REC.lastSpoken=abs; const n=buildNotes({...an,corners:[last]})[0]; n.dist=null; n.link=false; speak(noteText(n,true)); } }
+  }
+}
+function stopRec(save=true){
+  if(REC.watch!=null) navigator.geolocation.clearWatch(REC.watch);
+  REC.watch=null; REC.on=false; keepAwake(false);
+  $('#btnRec').disabled=false; $('#btnRecStop').disabled=true; $$('[data-mark]').forEach(b=>b.disabled=true);
+  if(!save) return;
+  if(REC.ll.length<20 || REC.dist<200){ toast('Recorrido demasiado corto para generar notas'); return; }
+  const d=new Date(); const name=`Grabado ${d.toLocaleDateString('es-ES')} ${d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}`;
+  newStage(name, REC.ll, 'gps');
+  const k=finishManual(); saveStages(); renderNotes(); renderStageList(); go('notas');
+  toast(k ? `Tramo grabado con ${k} notas tuyas` : 'Tramo grabado y notas calculadas');
+}
+$('#btnRecStop').onclick=()=>stopRec(true);
+
+/* ================= lectura en tramo ================= */
+const RD={ mode:null, watch:null, s:0, idx:0, sim:null, lastFix:null, spd:0, spoken:-1, hist:[], lastId:null };
+function resetReader(){
+  stopReading();
+  RD.s=0; RD.idx=0; RD.spoken=-1; maps.read.pos=null;
+  showReader();
+}
+function showReader(){
+  const ns=cur?.notes||[];
+  const a=ns[RD.idx], b=ns[RD.idx+1];
+  $('#rdNow').textContent=a?noteText(a):(cur?'Fin del tramo':'Abre un tramo');
+  $('#rdNow').style.color=a?cssVar(gradeColor(a)):'';
+  $('#rdNext').textContent=b?noteText(b):'—';
+  const d=a? Math.max(0,a.s-RD.s):0;
+  $('#rdDist').textContent=a? `a ${Math.round(d)} m` : '';
+  $('#rdBar').style.width=a? Math.max(0,Math.min(100,100-d/3))+'%' : '0';
+  $('#tagKm').textContent=fmtKm(RD.s)+' km'; $('#tagSpd').textContent=Math.round(RD.spd*3.6)+' km/h';
+}
+// Proyecta (x,y) sobre la ruta buscando cerca del último punto conocido
+function locate(x,y, global){
+  const pts=AN.pts, n=pts.length; let i0=0,i1=n-2;
+  if(!global){ const c=Math.round(RD.s/STEP); i0=Math.max(0,c-15); i1=Math.min(n-2,c+150); }
+  let best=1e12, bs=RD.s;
+  for(let i=i0;i<=i1;i++){ const [ax,ay]=pts[i],[bx,by]=pts[i+1]; const dx=bx-ax,dy=by-ay; let t=((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy); t=Math.max(0,Math.min(1,t));
+    const px=ax+dx*t, py=ay+dy*t, d=(x-px)**2+(y-py)**2; if(d<best){best=d; bs=(i+t)*STEP;} }
+  return { s:bs, off:Math.sqrt(best) };
+}
+function onReadPos(lat,lon,spd,acc){
+  const [x,y]=AN.P.fwd(lat,lon);
+  const first=RD.lastFix==null;
+  let r=locate(x,y, first);
+  if(r.off>60 && !first){ const g=locate(x,y,true); if(g.off<r.off*0.5) r=g; }
+  RD.lastFix=Date.now();
+  if(spd==null || isNaN(spd)) spd=RD.spd;
+  RD.spd=spd;
+  const onRoute=r.off<50;
+  $('#tagRoute').textContent=onRoute?`en ruta (${Math.round(r.off)} m)`:`fuera de ruta ${Math.round(r.off)} m`;
+  $('#tagRoute').className='tag '+(onRoute?'on':'bad');
+  if(acc!=null) $('#tagGps').textContent=`GPS ±${Math.round(acc)} m`;
+  maps.read.pos=[x,y];
+  if(onRoute){
+    if(r.s>RD.s-20) RD.s=r.s;    // no retroceder por ruido
+    const ns=cur.notes;
+    if(first){ while(RD.idx<ns.length && ns[RD.idx].s<RD.s-5) RD.idx++; }
+    const lead=Math.max(O.leadM, RD.spd*O.leadS);
+    // salta notas ya pasadas sin leerlas
+    while(RD.idx<ns.length && ns[RD.idx].sEnd < RD.s-10 && RD.spoken<RD.idx){ RD.idx++; }
+    if(RD.idx<ns.length && ns[RD.idx].s-RD.s<=lead && RD.spoken<RD.idx){
+      // lee la nota y las enlazadas con «y»
+      let txt=noteText(ns[RD.idx],true), j=RD.idx;
+      const linked=n=> n.custom ? /\b(y|a|sigue)$/.test(n.custom) : n.link;
+      while(linked(ns[j]) && ns[j+1]){ j++; txt+=' '+noteText(ns[j],true); }
+      speak(txt); RD.lastId=ns[RD.idx].id; RD.spoken=j; RD.idx=j+1; renderCtrl();
+    }
+  }
+  RD.hist.push([Date.now(), RD.s]); if(RD.hist.length>300) RD.hist.shift();
+  showReader();
+  if(!onRoute && RD.s<20){ const d=Math.hypot(x-AN.pts[0][0], y-AN.pts[0][1]); $('#rdDist').textContent=`${Math.round(d)} m hasta la salida`; }
+  maps.read.follow=true; if(maps.read.sc<0.8) maps.read.sc=1.5; maps.read.draw();
+}
+function stopReading(){
+  if(RD.watch!=null) navigator.geolocation.clearWatch(RD.watch);
+  if(RD.sim) clearInterval(RD.sim);
+  RD.watch=null; RD.sim=null; RD.mode=null; RD.lastFix=null;
+  $('#btnRead').textContent='Empezar con GPS'; $('#btnSim').textContent='Simular';
+  $('#tagGps').textContent='GPS apagado'; $('#tagGps').className='tag';
+  keepAwake(false);
+}
+function prepStart(){ if(!cur){ toast('Abre primero un tramo'); return false; } RD.s=0; RD.idx=0; RD.spoken=-1; RD.lastFix=null; RD.hist=[]; RD.lastId=null; renderCtrl(); speak('Salida', true); keepAwake(true); return true; }
+$('#btnRead').onclick=()=>{
+  if(RD.mode){ stopReading(); return; }
+  if(!navigator.geolocation){ toast('Este navegador no tiene GPS'); return; }
+  if(!prepStart()) return;
+  RD.mode='gps'; $('#btnRead').textContent='Parar'; $('#tagGps').textContent='Buscando GPS…';
+  RD.watch=navigator.geolocation.watchPosition(p=>{ if(p.coords.accuracy>40){ $('#tagGps').textContent=`GPS ±${Math.round(p.coords.accuracy)} m (malo)`; return; } $('#tagGps').className='tag on'; onReadPos(p.coords.latitude,p.coords.longitude,p.coords.speed,p.coords.accuracy); },
+    e=>{ $('#tagGps').textContent='GPS sin permiso'; $('#tagGps').className='tag bad'; if(e.code===1){ stopReading(); $('#tagGps').textContent='GPS bloqueado'; $('#tagGps').className='tag bad'; toast(gpsErrorText(e), 9000); } }, GEO_OPTS);
+};
+// simulación: velocidad limitada por adherencia lateral, frenada y aceleración
+function speedProfile(vmax){
+  const n=AN.pts.length, v=new Array(n), aLat=7, aBr=7, aAc=3;
+  for(let i=0;i<n;i++){ const k=Math.abs(AN.kap[i]); v[i]=Math.min(vmax, k>1e-5?Math.sqrt(aLat/k):vmax); }
+  for(let i=n-2;i>=0;i--) v[i]=Math.min(v[i], Math.sqrt(v[i+1]**2+2*aBr*STEP));
+  v[0]=0; for(let i=1;i<n;i++) v[i]=Math.min(v[i], Math.sqrt(v[i-1]**2+2*aAc*STEP));
+  for(let i=0;i<n;i++) v[i]=Math.max(v[i], 2);
+  return v;
+}
+$('#btnSim').onclick=()=>{
+  if(RD.mode){ stopReading(); return; }
+  if(!prepStart()) return;
+  RD.mode='sim'; $('#btnSim').textContent='Parar'; $('#tagGps').textContent='Simulación'; $('#tagGps').className='tag on';
+  const prof=speedProfile(+$('#simVmax').value/3.6); let s=0; const dt=0.25;
+  RD.sim=setInterval(()=>{
+    const mul=+$('#simMul').value; const i=Math.min(prof.length-1,Math.round(s/STEP)); const v=prof[i];
+    s+=v*dt*mul; if(s>=AN.length){ stopReading(); speak('Meta'); return; }
+    const k=s/STEP, a=Math.floor(k), t=k-a, p0=AN.pts[a], p1=AN.pts[Math.min(a+1,AN.pts.length-1)];
+    const [lat,lon]=AN.P.inv(p0[0]+(p1[0]-p0[0])*t, p0[1]+(p1[1]-p0[1])*t);
+    onReadPos(lat,lon,v*mul,null);
+  }, dt*1000);
+};
+$('#btnRepeat').onclick=()=>{ const ns=cur?.notes; if(!ns) return; const n=ns[Math.max(0,RD.spoken)]; if(n) speak(noteText(n,true), true); };
+
+/* ================= ajustes UI ================= */
+function renderOpts(){
+  $('#gradeInputs').innerHTML=O.gradeR.map((r,i)=>`<label>Grado ${i+1}<input type="number" min="3" max="400" step="1" data-g="${i}" value="${r}"></label>`).join('');
+  $$('[data-g]').forEach(inp=>inp.onchange=()=>{ const i=+inp.dataset.g; O.gradeR[i]=+inp.value; for(let k=1;k<6;k++) if(O.gradeR[k]<=O.gradeR[k-1]) O.gradeR[k]=O.gradeR[k-1]+1; saveOpts(); renderOpts(); renderNotes(); });
+  for(const k of ['hairR','maxR','minAng','halfTol','halfFmt','order','longAng','link','linkA','react','snapBack','snapFwd','fillAuto','smooth','leadS','leadM','rate']){
+    const el=$('#o_'+k); el.value=String(O[k]);
+    el.onchange=()=>{ O[k]= (el.tagName==='SELECT' && isNaN(+el.value)) ? el.value : +el.value; saveOpts(); renderNotes(); showReader(); renderLegend(); };
+  }
+  $('#o_voice').onchange=()=>{ O.voice=$('#o_voice').value; saveOpts(); };
+}
+$('#btnTestVoice').onclick=()=>speak(O.order==='gd'?'ronda cuatro derecha sigue cinco izquierda, cien, dos y medio izquierda':'ronda derecha cuatro sigue izquierda cinco, cien, izquierda dos y medio', true);
+$('#btnResetOpts').onclick=()=>{ O=JSON.parse(JSON.stringify(DEF)); saveOpts(); renderOpts(); renderNotes(); toast('Ajustes restablecidos'); };
+function renderLegend(){ $('#legend').innerHTML=[1,2,3,4,5,6].map(g=>`<span><i style="background:var(--g${g})"></i>${g}</span>`).join('')+'<span><i style="background:var(--gH)"></i>Horquilla</span><span><i style="background:var(--gA)"></i>Aviso</span>'; }
+
+/* ================= notas propias: texto, voz y colocación ================= */
+const NUMW={uno:1,una:1,un:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,quince:15,veinte:20,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,cien:100,ciento:100,doscientos:200,trescientos:300,cuatrocientos:400,quinientos:500,seiscientos:600,setecientos:700,ochocientos:800,novecientos:900,mil:1000};
+const DIRW={derecha:'D',izquierda:'I',der:'D',izq:'I',d:'D',i:'I'};
+// Convierte lo dictado o escrito a la notación corta: «derecha dos y medio cierra cien» -> «D2 1/2 cierra 100»
+function normalizeNote(s){
+  let tk=s.toLowerCase().replace(/[.,;:!?¿¡"]/g,' ').replace(/\s+/g,' ').trim().split(' ').filter(Boolean);
+  const num=[]; // agrupa números escritos con palabras
+  for(let i=0;i<tk.length;i++){
+    const t=tk[i], v = NUMW[t]!=null ? NUMW[t] : (/^\d+$/.test(t) ? +t : null);
+    const p=num.length? num[num.length-1] : null;
+    if(v!=null && p && p.n && ((p.v>=100 && p.v%100===0 && v<100) || (p.v>=20 && p.v<100 && p.v%10===0 && v<10 && p.w))){ p.v+=v; continue; }
+    num.push(v!=null ? {n:true, v, w:NUMW[t]!=null} : {n:false, t});
+  }
+  tk=num.map(x=>x.n? String(x.v) : x.t);
+  const isG=x=>/^[1-6]$/.test(x||''), out=[];
+  const half=i=>{ if(tk[i+1]==='y' && /^medi[oa]$/.test(tk[i+2]||'')) return [' 1/2',2]; if(/^medi[oa]$/.test(tk[i+1]||'')||tk[i+1]==='1/2') return [' 1/2',1]; return ['',0]; };
+  for(let i=0;i<tk.length;i++){
+    const t=tk[i];
+    let m=/^([di])([1-6])$/.exec(t);
+    if(m){ const [h,k]=half(i); out.push(m[1].toUpperCase()+m[2]+h); i+=k; continue; }
+    if(DIRW[t] && isG(tk[i+1]) && (t.length>1 || true)){ const [h,k]=half(i+1); out.push(DIRW[t]+tk[i+1]+h); i+=1+k; continue; }
+    if(isG(t) && DIRW[tk[i+1]] && tk[i+1].length>1){ const [h,k]=half(i+1); out.push(DIRW[tk[i+1]]+t+h); i+=1+k; continue; }
+    if(t==='horquilla' && DIRW[tk[i+1]]){ out.push('horquilla '+(DIRW[tk[i+1]]==='D'?'derecha':'izquierda')); i++; continue; }
+    if(DIRW[t] && t.length>1 && tk[i+1]==='horquilla'){ out.push('horquilla '+(DIRW[t]==='D'?'derecha':'izquierda')); i++; continue; }
+    out.push(t);
+  }
+  return out.join(' ');
+}
+function parseNote(t){
+  const m=/\b([DI])([1-6])( 1\/2)?/.exec(t), h=/horquilla (derecha|izquierda)/.exec(t);
+  return { dir: m ? (m[1]==='D'?'der':'izq') : h ? (h[1]==='derecha'?'der':'izq') : null,
+           grade: m ? +m[2]+(m[3]?0.5:0) : null, hair: !m && !!h };
+}
+function sayText(t){
+  return t.replace(/\b([DI])([1-6])( 1\/2)?/g,(x,d,g,h)=>{ const dir=d==='D'?'derecha':'izquierda', gr=NUM[g]+(h?' y medio':''); return O.order==='gd'? `${gr} ${dir}` : `${dir} ${gr}`; });
+}
+function applyParsed(n){
+  const p=parseNote(n.custom||'');
+  if(p.dir){ n.kind='curva'; n.dir=p.dir; n.hair=p.hair; n.grade=p.hair?null:p.grade; n.mods=n.mods||[]; }
+  else { n.kind='aviso'; n.label=n.custom; }
+}
+function makeManual(text){ const n={ id:uid(), src:'manual', custom:text, mods:[], link:false, dist:null, ok:false }; applyParsed(n); return n; }
+function setPos(n, s, len=0){
+  n.s=Math.max(0,Math.min(AN.length,s)); n.sEnd=n.s+Math.max(0,len);
+  const i=Math.min(AN.ll.length-1,Math.round(n.s/STEP)); n.lat=AN.ll[i][0]; n.lon=AN.ll[i][1];
+}
+// Busca en el trazado la curva del mismo sentido más próxima al punto anotado (preferentemente hacia atrás)
+function snapToCorner(an, s, dir, used){
+  let best=-1, bd=1e9;
+  an.corners.forEach((c,i)=>{
+    if(c.dir!==dir || (used && used.has(i))) return;
+    if(c.sEnd < s-O.snapBack || c.s > s+O.snapFwd) return;
+    const d = s<c.s ? (c.s-s)*1.5 : (s>c.sEnd ? s-c.sEnd : 0);
+    if(d<bd){ bd=d; best=i; }
+  });
+  return best;
+}
+function snapNote(n, s, used){
+  if(n.kind==='curva' && n.dir){
+    const ci=snapToCorner(AN, s, n.dir, used);
+    if(ci>=0){ const c=AN.corners[ci]; setPos(n, c.s, c.sEnd-c.s); n.R=Math.round(c.R); n.ang=Math.round(c.ang); n.snap=true; used&&used.add(ci); return; }
+  }
+  n.snap=false; setPos(n, s, 0);
+}
+// Quita las notas calculadas que coinciden con una nota tuya
+function dedupe(notes){
+  const man=notes.filter(n=>n.src==='manual' && n.kind==='curva');
+  return notes.filter(a=> a.src==='manual' || a.kind!=='curva' || !man.some(m=>m.dir===a.dir && m.s<=a.sEnd+20 && m.sEnd>=a.s-20))
+    .sort((a,b)=>a.s-b.s);
+}
+function usedCorners(){ const u=new Set(); if(!cur) return u; cur.notes.forEach(n=>{ if(n.src==='manual'&&n.snap){ const i=AN.corners.findIndex(c=>Math.abs(c.s-n.s)<2); if(i>=0) u.add(i);} }); return u; }
+
+/* ---- dictado por voz ---- */
+let speakingUntil=0;
+function makeDictation(btn, onInterim, onFinal){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const st={ on:false, rec:null, t0:null };
+  const ui=()=>{ btn.textContent=st.on?'Dictando…':'Dictar'; btn.classList.toggle('primary',st.on); btn.setAttribute('aria-pressed',st.on); };
+  if(!SR){ btn.onclick=()=>toast('Este navegador no reconoce la voz. Usa Chrome en Android.', 5000); ui(); return { stop(){} }; }
+  function start(){
+    const r=new SR(); st.rec=r; r.lang='es-ES'; r.continuous=true; r.interimResults=true;
+    r.onresult=e=>{
+      for(let i=e.resultIndex;i<e.results.length;i++){
+        const res=e.results[i];
+        if(speechSynthesis.speaking || Date.now()<speakingUntil){ st.t0=null; continue; }   // no apuntar lo que lee la propia app
+        if(st.t0==null) st.t0=Date.now();
+        const txt=normalizeNote(res[0].transcript);
+        if(res.isFinal){ const t=st.t0; st.t0=null; onInterim(''); if(txt) onFinal(txt, t); }
+        else onInterim(txt);
+      }
+    };
+    r.onerror=e=>{ if(e.error==='not-allowed'||e.error==='service-not-allowed'||e.error==='audio-capture'){ st.on=false; ui(); toast('No hay permiso de micrófono. Dentro de Claude está bloqueado: usa la versión alojada.', 7000); } };
+    r.onend=()=>{ if(st.on){ try{ r.start(); }catch(_){} } };
+    try{ r.start(); }catch(_){}
+  }
+  btn.onclick=()=>{ st.on=!st.on; if(st.on) start(); else { try{ st.rec&&st.rec.stop(); }catch(_){} } ui(); };
+  ui();
+  return { stop(){ if(st.on){ st.on=false; try{ st.rec&&st.rec.stop(); }catch(_){} ui(); } } };
+}
+
+/* ---- teclado de notas ---- */
+function makeKeyboard(root, onEnter){
+  root.innerHTML=`<div class="kbbar"><button type="button" class="mic">Dictar</button><input class="kbin" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Nota…" aria-label="Nota"><button type="button" class="bk" aria-label="Borrar último">⌫</button><button type="button" class="primary ok">OK</button></div><div class="kbint small muted"></div><div class="kb"></div>`;
+  const inp=$('.kbin',root), grid=$('.kb',root), st={ t0:null, handler:onEnter };
+  const L=['cierra','abre','ronda','larga','corta','no cortar','½'], M=['50','80','100','150','200','300','y'], W=['rasante','salto','bache','cuidado','piso roto','a','sigue'];
+  const cells=[];
+  for(let r=0;r<7;r++){
+    cells.push(r<6?{l:'I'+(r+1),c:'L',t:'I'+(r+1)}:{l:'H izq',c:'L',t:'horquilla izquierda'});
+    cells.push({l:L[r],t:L[r]}); cells.push({l:M[r],t:M[r],c:r<6?'n':'k'}); cells.push({l:W[r],t:W[r],c:r>=5?'k':''});
+    cells.push(r<6?{l:'D'+(r+1),c:'R',t:'D'+(r+1)}:{l:'H der',c:'R',t:'horquilla derecha'});
+  }
+  cells.forEach(c=>{ const b=document.createElement('button'); b.type='button'; b.textContent=c.l; if(c.c) b.className=c.c; b.onclick=()=>press(c.t); grid.append(b); });
+  const touch=()=>{ if(!inp.value.trim()) st.t0=Date.now(); };
+  function press(t){
+    if(t==='½'){ const v=inp.value.trim(); if(/[DI][1-5]$/.test(v)) inp.value=v+' 1/2'; return; }
+    touch(); inp.value=(inp.value.trim()+' '+t).trim();
+  }
+  function commit(){ const v=normalizeNote(inp.value); if(!v) return; const t=st.t0||Date.now(); inp.value=''; st.t0=null; st.handler(v,t); }
+  inp.addEventListener('beforeinput',touch);
+  inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); commit(); } });
+  $('.ok',root).onclick=commit;
+  $('.bk',root).onclick=()=>{ const tk=inp.value.trim().split(/\s+/); if(tk[tk.length-1]==='1/2') tk.pop(); else if(tk.length>1 && /^(cortar|roto)$/.test(tk[tk.length-1])) tk.splice(-2); else tk.pop(); inp.value=tk.join(' '); if(!inp.value) st.t0=null; };
+  const dict=makeDictation($('.mic',root), t=>{ $('.kbint',root).textContent=t?`Oyendo: ${t}`:''; }, (t,t0)=>st.handler(t,t0));
+  return { set(v){ inp.value=v; st.t0=Date.now(); }, clear(){ inp.value=''; st.t0=null; }, setHandler(f){ st.handler=f||onEnter; }, stopDictation(){ dict.stop(); } };
+}
+
+/* ---- teclado al grabar ---- */
+function distAtTime(T){
+  const t=REC.t, c=REC.cum; if(!t.length) return 0;
+  if(T<=t[0]) return 0; if(T>=t[t.length-1]) return c[c.length-1];
+  let lo=0, hi=t.length-1; while(hi-lo>1){ const m=(lo+hi)>>1; if(t[m]<=T) lo=m; else hi=m; }
+  return c[lo]+(c[hi]-c[lo])*(T-t[lo])/Math.max(1,t[hi]-t[lo]);
+}
+const kbRec=makeKeyboard($('#recKb'), (text,t0)=>{
+  if(!REC.on){ toast('Pulsa Empezar antes de anotar'); return; }
+  const tPlace=t0-O.react*1000;
+  REC.notes.push({ id:uid(), text, tPlace, sRaw:distAtTime(tPlace) });
+  renderRecList(); toast(text, 1400);
+});
+function renderRecList(){
+  const ul=$('#recList'); ul.innerHTML='';
+  REC.notes.slice().reverse().slice(0,8).forEach(rn=>{
+    const p=parseNote(rn.text), n={kind:p.dir?'curva':'aviso', ...p};
+    const li=document.createElement('li'); li.className='note';
+    li.innerHTML=`<span class="km">${fmtKm(rn.sRaw)}</span><span class="txt"></span><button class="danger" type="button">Borrar</button>`;
+    li.querySelector('.txt').textContent=rn.text; li.querySelector('.txt').style.color=cssVar(gradeColor(n));
+    li.querySelector('button').onclick=e=>{ e.stopPropagation(); REC.notes=REC.notes.filter(x=>x!==rn); renderRecList(); };
+    ul.append(li);
+  });
+  $('#recNotesN').textContent=REC.notes.length;
+}
+function finishManual(){
+  const ratio=AN.length/Math.max(1,REC.cum[REC.cum.length-1]||1), used=new Set();
+  const man=REC.notes.map(rn=>{ const n=makeManual(rn.text); snapNote(n, distAtTime(rn.tPlace)*ratio, used); return n; });
+  let notes = O.fillAuto ? cur.notes.slice() : cur.notes.filter(n=>n.kind!=='curva');
+  cur.notes=dedupe([...notes, ...man]); linkDistances(cur.notes);
+  return man.length;
+}
+
+/* ---- pasada de control en lectura ---- */
+function sAt(T){
+  const h=RD.hist; if(!h.length) return RD.s;
+  if(T<=h[0][0]) return h[0][1];
+  for(let i=h.length-1;i>0;i--){ if(h[i-1][0]<=T){ const [t0,s0]=h[i-1],[t1,s1]=h[i]; return t1===t0? s1 : s0+(s1-s0)*Math.min(1,(T-t0)/(t1-t0)); } }
+  return h[h.length-1][1];
+}
+function reindex(){
+  cur.notes.sort((a,b)=>a.s-b.s); linkDistances(cur.notes);
+  let i=cur.notes.findIndex(n=>n.s>RD.s+1); if(i<0) i=cur.notes.length;
+  RD.idx=i; RD.spoken=i-1;
+  saveStages(); renderNotes(); showReader(); renderCtrl(); maps.read.draw(); renderStageList();
+}
+const lastNote=()=>cur?.notes.find(n=>n.id===RD.lastId);
+function renderCtrl(){
+  if(!cur) return;
+  const n=lastNote();
+  $('#ctrlNote').textContent = n ? `${noteText(n)}${n.ok?'  ✓':''}` : 'Aún no se ha leído ninguna nota';
+  $('#ctrlKm').textContent = n ? `km ${fmtKm(n.s)}${n.src==='manual'?' · tuya':' · calculada'}` : '';
+  const pend=cur.notes.filter(x=>!x.ok).length;
+  $('#ctrlPend').textContent = pend ? `${pend} sin comprobar` : 'Todas comprobadas';
+  $('#ctrlPend').className='tag '+(pend?'bad':'on');
+  ['#cOk','#cMove','#cEdit','#cDel'].forEach(s=>$(s).disabled=!n);
+}
+const kbRead=makeKeyboard($('#readKb'), addNoteHere);
+function addNoteHere(text, t0){
+  if(!cur) return;
+  if(!RD.mode){ toast('Empieza con GPS o Simular para colocar la nota'); return; }
+  const n=makeManual(text); n.ok=true;
+  snapNote(n, sAt(t0-O.react*1000), usedCorners());
+  cur.notes=dedupe([...cur.notes, n]); RD.lastId=n.id; reindex(); toast(`Añadida: ${text}`, 1500);
+}
+$('#cOk').onclick=()=>{ const n=lastNote(); if(!n) return; n.ok=true; saveStages(); renderCtrl(); renderNotes(); };
+$('#cMove').onclick=()=>{ const n=lastNote(); if(!n) return; const len=(n.sEnd??n.s)-n.s; setPos(n, sAt(Date.now()-O.react*1000), len); n.snap=false; n.ok=true; reindex(); toast('Nota movida aquí', 1400); };
+$('#cDel').onclick=()=>{ const n=lastNote(); if(!n) return; cur.notes=cur.notes.filter(x=>x!==n); RD.lastId=null; reindex(); };
+$('#cEdit').onclick=()=>{
+  const n=lastNote(); if(!n) return;
+  kbRead.set(noteText(n)); $('#ctrlHint').textContent='Corrige la nota y pulsa OK.';
+  kbRead.setHandler(text=>{ n.custom=text; n.src='manual'; applyParsed(n); n.ok=true; kbRead.setHandler(null); $('#ctrlHint').textContent=CTRL_HINT(); reindex(); });
+};
+const CTRL_HINT=()=>`Una nota nueva se coloca donde estabas ${String(O.react).replace('.',',')} s antes de empezar a escribirla o dictarla.`;
+$('#ctrlMode').onchange=()=>{ $('#ctrlBox').hidden=!$('#ctrlMode').checked; $('#ctrlHint').textContent=CTRL_HINT(); renderCtrl(); };
+
+/* ================= navegación ================= */
+function go(v){
+  if(v!=='grabar') kbRec.stopDictation(); if(v!=='leer') kbRead.stopDictation();
+  $$('section[id^=v-]').forEach(s=>s.hidden = s.id!=='v-'+v);
+  $$('nav.bottom button').forEach(b=>b.toggleAttribute('aria-current', b.dataset.go===v)); $$('nav.bottom button').forEach(b=>{ if(b.dataset.go===v) b.setAttribute('aria-current','page'); });
+  try{ sessionStorage.setItem('pn_view',v); }catch(e){}
+  requestAnimationFrame(()=>{ if(v==='notas') maps.notas.fit(); if(v==='leer') { maps.read.fit(); showReader(); } if(v==='grabar') maps.rec.draw(); });
+  window.scrollTo(0,0);
+}
+$$('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
+
+/* ================= tramo de ejemplo ================= */
+function exampleTrack(){
+  // tramo sintético de montaña (~2,2 km) hecho de rectas y arcos de radio conocido
+  const seq=[[150,0],[60,-70],[80,0],[30,95],[25,0],[14,-170],[40,0],[45,80],[18,0],[45,-75],[200,0],[110,40],[120,0],[25,-90],[60,0],[70,60],[35,0],[38,-120],[90,0],[12,175],[50,0],[90,-35],[150,0],[55,70],[15,0],[55,-70],[120,0],[20,110],[200,0]];
+  let x=0,y=0,h=Math.PI/2; const xy=[[0,0]];
+  for(const [a,b] of seq){
+    if(b===0){ x+=a*Math.cos(h); y+=a*Math.sin(h); xy.push([x,y]); }
+    else { const R=a, tot=b*D2R, nst=Math.max(4,Math.ceil(Math.abs(b)/4)); for(let k=0;k<nst;k++){ const dh=tot/nst; const L=R*Math.abs(dh); h+=dh/2; x+=L*Math.cos(h); y+=L*Math.sin(h); h+=dh/2; xy.push([x,y]); } }
+  }
+  const P=projector(42.30,-3.70); return xy.map(p=>P.inv(p[0],p[1]));
+}
+
+/* ================= arranque ================= */
+renderOpts(); renderLegend();
+if(!stages.length){ const st=newStage('Ejemplo: tramo de montaña', exampleTrack(), 'kml'); st.example=true;
+  const an=AN; addAviso('Cresta', 330); addAviso('Cuidado', Math.max(0,(cur.notes.find(n=>n.hair)?.s||800)-40)); saveStages(); renderStageList(); }
+else setCurrent(curId && stages.some(s=>s.id===curId) ? curId : stages[0].id);
+let v0='tramos'; try{ v0=sessionStorage.getItem('pn_view')||'tramos'; }catch(e){} go(v0);
+</script>
+
+</body></html>
