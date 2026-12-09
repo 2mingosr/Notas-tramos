@@ -84,7 +84,7 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
 .err{border-left-color:var(--danger)}
 /* Pantalla de lectura en tramo */
 .reader{display:flex;flex-direction:column;gap:10px}
-.voicebar{flex-wrap:nowrap;align-items:center}.voicebar>button{flex:1}.voicebar .tag{white-space:nowrap}#btnMute.muted{background:var(--bad,#c0392b);color:#fff}
+.voicebar{flex-wrap:nowrap;align-items:center}.voicebar>button{flex:1}.voicebar .tag{white-space:nowrap}#btnMute.muted,#btnPause.muted{background:var(--bad,#c0392b);color:#fff}
 .now{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:14px 16px;min-height:150px;display:flex;flex-direction:column;justify-content:center}
 .now .lbl{font:600 12px var(--body);text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
 .now .big{font-family:var(--display);font-weight:800;font-size:clamp(40px,12vw,76px);line-height:1;text-transform:uppercase;overflow-wrap:anywhere}
@@ -193,9 +193,12 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
     <div class="now"><span class="lbl">Siguiente nota</span><div class="big" id="rdNow">—</div><div class="distbar"><i id="rdBar"></i></div><span class="small muted" id="rdDist"></span></div>
     <div class="now next"><span class="lbl">Después</span><div class="big" id="rdNext">—</div></div>
     <div class="row voicebar">
-      <button class="big" id="btnMute">Silenciar</button>
+      <button class="big primary" id="btnPause" disabled>Parar</button>
       <button class="big" id="btnRepeat">Repetir</button>
       <button class="big" id="btnNextNote">Siguiente</button>
+    </div>
+    <div class="row voicebar">
+      <button id="btnMute">Silenciar voz (sin parar)</button>
     </div>
     <div class="row voicebar">
       <button id="leadMinus">Cantar más tarde</button><span class="tag" id="leadVal"></span><button id="leadPlus">Cantar antes</button>
@@ -214,7 +217,6 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
     <div class="row">
       <button class="big primary" id="btnRead">Empezar con GPS</button>
       <button class="big" id="btnSim">Simular</button>
-      <button class="big primary" id="btnPause" hidden>Pausa</button>
       <button class="big danger" id="btnStop" hidden>Terminar</button>
     </div>
     <div class="mapbox" id="mapRead"><canvas></canvas></div>
@@ -968,8 +970,9 @@ function startSim(){
 // Botones de marcha: Empezar/Simular cuando está parado; Pausa/Seguir y Terminar mientras lee
 function setRunButtons(){
   const on=!!RD.mode;
-  $('#btnRead').hidden=on; $('#btnSim').hidden=on; $('#btnPause').hidden=!on; $('#btnStop').hidden=!on;
-  $('#btnPause').textContent=RD.paused?'Seguir':'Pausa';
+  $('#btnRead').hidden=on; $('#btnSim').hidden=on; $('#btnStop').hidden=!on;
+  $('#btnPause').disabled=!on; $('#btnPause').textContent=RD.paused?'Seguir':'Parar';
+  $('#btnPause').classList.toggle('muted', RD.paused);
 }
 $('#btnPause').onclick=()=>{
   if(!RD.mode) return;
@@ -979,7 +982,7 @@ $('#btnPause').onclick=()=>{
     if(RD.watch){ RD.watch(); RD.watch=null; }
     if('speechSynthesis' in window) speechSynthesis.cancel();
     $('#tagGps').textContent='En pausa'; $('#tagGps').className='tag';
-    speak('Pausa', true);
+    speak('Parado', true);
   } else {
     RD.paused=false;
     speak('Sigo', true);
@@ -1003,7 +1006,7 @@ $('#btnNextNote').onclick=()=>{
 $('#btnRepeat').onclick=()=>{ const ns=cur?.notes; if(!ns) return; const n=ns[Math.max(0,RD.spoken)]; if(n) speak(noteText(n,true), true); };
 // Controles del copiloto durante el tramo
 function setMute(m){
-  RD.muted=m; const b=$('#btnMute'); b.textContent=m?'Reanudar':'Silenciar'; b.classList.toggle('muted',m);
+  RD.muted=m; const b=$('#btnMute'); b.textContent=m?'Volver a cantar':'Silenciar voz (sin parar)'; b.classList.toggle('muted',m);
   if(m){ if('speechSynthesis' in window) speechSynthesis.cancel(); return; }
   // al reanudar: canta ya la siguiente nota (las pasadas en silencio se saltan)
   const ns=cur?.notes; if(!ns || !RD.mode){ return; }
