@@ -435,7 +435,7 @@ function buildNotes(an, opt=O, keepAvisos=[]){
       else if(c.ang>=opt.longAng) mods.unshift('ronda');
     }
     const ll=an.ll[c.a];
-    notes.push({ id:uid(), kind:'curva', s:c.s, sEnd:c.sEnd, dir:c.dir, grade: hair?null:grade, hair, mods,
+    notes.push({ id:uid(), kind:'curva', s:c.s, sEnd:c.sEnd, dir:c.dir, grade: hair?null:grade, hair, mods, grade2: mods[0]==='gancho'? gOut : null,
       R:Math.round(c.R), ang:Math.round(c.ang), lat:ll[0], lon:ll[1], dist:null, link:false, custom:null });
   }
   for(const a of keepAvisos){ notes.push(Object.assign({}, a)); }
@@ -475,6 +475,11 @@ function noteText0(n, spoken=false){
   if(n.hair) core = `horquilla ${spoken?dir:(n.dir==='izq'?'izquierda':'derecha')}`;
   else core = O.order==='gd' ? `${gradeStr(n.grade,spoken)} ${spoken?dir:(n.dir==='izq'?'izq':'der')}` : `${dir}${sep}${gradeStr(n.grade,spoken)}`;
   const pre = n.mods.filter(m=>m==='ronda'||m==='gancho'), post = n.mods.filter(m=>m!=='ronda'&&m!=='gancho');
+  // gancho: se nombran las dos, la de entrada y la de salida («gancho I6 I2»)
+  if(n.grade2!=null && n.mods.includes('gancho') && !n.hair){
+    const g2 = O.order==='gd' ? `${gradeStr(n.grade2,spoken)} ${spoken?dir:(n.dir==='izq'?'izq':'der')}` : `${dir}${sep}${gradeStr(n.grade2,spoken)}`;
+    core += (spoken?', ':' ')+g2;
+  }
   let t=[...pre, core, ...post].join(' ');
   if(n.link) t+=' '+(n.linkWord||'y');
   else if(n.dist) t+= spoken? `, ${n.dist}` : `  ${n.dist}`;
