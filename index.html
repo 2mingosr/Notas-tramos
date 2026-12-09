@@ -59,6 +59,7 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
 .kbbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:6px}
 .kbin{font:700 22px var(--display);letter-spacing:.02em}
 .kbint{min-height:1.2em}
+.vocab{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center}.vocab input{min-width:0}.wrow{display:grid;grid-template-columns:1fr auto;gap:6px}.wrow textarea{grid-column:1/-1;min-height:44px;font:inherit}.kbx{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.kbx button{flex:1 1 22%;min-height:44px}.rdmean{font-size:13px}
 .kb{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
 .kb button{min-height:44px;padding:4px 2px;font-size:14px;line-height:1.1;text-align:center}
 .kb .L,.kb .R{font:800 20px var(--display);color:#fff;border-color:transparent}
@@ -257,6 +258,15 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
       <label class="f">Rellenar los huecos con curvas calculadas<select id="o_fillAuto"><option value="1">Sí</option><option value="0">No</option></select></label>
     </div>
     <div class="card">
+      <b>Tus palabras</b>
+      <p class="small muted">Cambia cómo se llama cada cosa: la app la escribirá, la cantará y la entenderá al dictar con tu palabra. Deja en blanco para usar la de serie.</p>
+      <div id="vocabList" class="vocab"></div>
+      <b style="margin-top:8px">Palabras propias</b>
+      <p class="small muted">Palabras tuyas que no trae la app (por ejemplo «gancho» o «arco»). Salen como botones en el teclado, se cantan tal cual y puedes apuntar qué significan.</p>
+      <div id="wordsList" class="stack"></div>
+      <div class="row"><input id="newWord" placeholder="Nueva palabra" autocomplete="off" autocapitalize="off" style="flex:1"><button type="button" id="addWord">Añadir</button></div>
+    </div>
+    <div class="card">
       <b>GPS externo (RaceBox)</b>
       <p class="small muted">Conecta el RaceBox por Bluetooth para grabar y leer con su posición (hasta 25 Hz). Cierra antes RaceChrono: el RaceBox solo admite una conexión. Funciona en Chrome para Android, abriendo la app desde su dirección propia.</p>
       <div class="row"><span class="tag" data-gpsstat>GPS del móvil</span><button type="button" class="primary" data-rbconnect>Conectar RaceBox</button></div>
@@ -301,9 +311,20 @@ const uid = () => Math.random().toString(36).slice(2,10);
 
 /* ================= ajustes ================= */
 const DEF = { gradeR:[15,25,40,60,90,140], hairR:12, maxR:220, minAng:15, halfTol:0.2, halfFmt:'half', order:'dg',
-  longAng:130, link:25, linkA:8, react:2, gpsSrc:'auto', snapBack:150, snapFwd:100, fillAuto:1, smooth:12, leadS:4, leadM:60, rate:1.25, voice:'' };
+  longAng:130, link:25, linkA:8, react:2, gpsSrc:'auto', snapBack:150, snapFwd:100, fillAuto:1, smooth:12, leadS:4, leadM:60, rate:1.25, voice:'', vocab:{horquilla:'pin'}, words:[{w:'gancho',m:''},{w:'arco',m:''}] };
 let O = Object.assign({}, DEF, store.get('pn_opts', {}));
 function saveOpts(){ store.set('pn_opts', O); }
+/* ---- vocabulario propio: palabras de serie renombradas y palabras nuevas ---- */
+const VOCAB_BASE=['horquilla','ronda','cierra','abre','larga','corta','no cortar','estrecha','rasante','salto','bache','cuidado','piso roto','sigue'];
+const escRe=t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const wordRe=w=>new RegExp('(?<![\\p{L}\\d])'+escRe(w)+'(?![\\p{L}\\d])','giu');
+function vw(base){ const v=(O.vocab||{})[base]; return v&&v.trim()? v.trim().toLowerCase() : base; }
+function vocabPairs(){ return VOCAB_BASE.map(b=>[b,vw(b)]).filter(([b,m])=>b!==m).sort((a,b)=>b[1].length-a[1].length); }
+// de la palabra de serie a la tuya (para escribir y cantar)
+function vocabOut(t){ if(!t) return t; for(const [b,m] of vocabPairs().sort((a,b)=>b[0].length-a[0].length)) t=t.replace(wordRe(b),m); return t; }
+// de la tuya a la de serie (para entender lo dictado o escrito)
+function vocabIn(t){ for(const [b,m] of vocabPairs()) t=t.replace(wordRe(m),b); return t; }
+const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
 
 /* ================= geometría ================= */
 function projector(lat0, lon0){
@@ -439,7 +460,8 @@ function gradeStr(g, spoken){
   if(O.halfFmt==='slash') return spoken? `${NUM[lo]} ${NUM[lo+1]}` : `${lo}/${lo+1}`;
   return spoken? `${NUM[lo]} y medio` : `${lo} 1/2`;
 }
-function noteText(n, spoken=false){
+function noteText(n, spoken=false){ return vocabOut(noteText0(n, spoken)); }
+function noteText0(n, spoken=false){
   if(n.custom) return spoken ? sayText(n.custom) : n.custom;
   if(n.kind==='aviso') return n.label;
   const dir = spoken ? (n.dir==='izq' ? 'izquierda' : 'derecha') : (n.dir==='izq' ? 'I' : 'D');
@@ -632,9 +654,9 @@ function editorFor(n){
     ed.innerHTML=`<div class="small muted">Calculado: radio ≈ ${n.R} m, giro ${n.ang}°</div>
     <div class="row">
       <label class="f">Sentido<select data-k="dir"><option value="izq">Izquierda</option><option value="der">Derecha</option></select></label>
-      <label class="f">Grado<select data-k="grade">${['H',1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6].map(g=>`<option value="${g}">${g==='H'?'Horquilla':gradeStr(g)}</option>`).join('')}</select></label>
+      <label class="f">Grado<select data-k="grade">${['H',1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6].map(g=>`<option value="${g}">${g==='H'?cap(vw('horquilla')):gradeStr(g)}</option>`).join('')}</select></label>
     </div>
-    <div class="row">${['ronda','abre','cierra','no cortar','cuidado','estrecha'].map(m=>`<label class="chk"><input type="checkbox" data-m="${m}">${m}</label>`).join('')}</div>
+    <div class="row">${['ronda','abre','cierra','no cortar','cuidado','estrecha'].map(m=>`<label class="chk"><input type="checkbox" data-m="${m}">${vw(m)}</label>`).join('')}</div>
     <label class="f">Enlace con la siguiente<select data-k="lnk"><option value="auto">Automático</option><option value="dist">Distancia</option><option value="y">y</option><option value="a">a</option><option value="sigue">sigue</option></select></label>`;
     $('[data-k=dir]',ed).value=n.dir; $('[data-k=grade]',ed).value=n.hair?'H':String(n.grade);
     $('[data-k=lnk]',ed).value=n.linkFixed?(n.link?n.linkWord:'dist'):'auto';
@@ -813,6 +835,7 @@ function showReader(){
   $('#rdNow').textContent=a?noteText(a):(cur?'Fin del tramo':'Abre un tramo');
   $('#rdNow').style.color=a?cssVar(gradeColor(a)):'';
   $('#rdNext').textContent=b?noteText(b):'—';
+  { const t=a?noteText(a).toLowerCase():''; const ms=(O.words||[]).filter(w=>w.w&&w.m&&wordRe(w.w).test(t)).map(w=>`${w.w}: ${w.m}`); let el=$('#rdMean'); if(!el){ el=document.createElement('div'); el.id='rdMean'; el.className='small muted rdmean'; $('#rdDist').after(el); } el.textContent=ms.join(' · '); }
   const d=a? Math.max(0,a.s-RD.s):0;
   $('#rdDist').textContent=a? `a ${Math.round(d)} m` : '';
   $('#rdBar').style.width=a? Math.max(0,Math.min(100,100-d/3))+'%' : '0';
@@ -959,7 +982,23 @@ $('#ratePlus').onclick=()=>{ adjOpt('rate',0.1,0.7,2); speak('Así', true); };
 showVoiceVals();
 
 /* ================= ajustes UI ================= */
+function renderVocab(){
+  const vl=$('#vocabList'); vl.innerHTML='';
+  VOCAB_BASE.forEach(b=>{ const l=document.createElement('span'); l.textContent=b; const i=document.createElement('input'); i.placeholder=b; i.value=(O.vocab||{})[b]||''; i.autocapitalize='off';
+    i.onchange=()=>{ O.vocab=Object.assign({},O.vocab); const v=i.value.trim().toLowerCase(); if(v&&v!==b) O.vocab[b]=v; else delete O.vocab[b]; saveOpts(); vocabChanged(); }; vl.append(l,i); });
+  const wl=$('#wordsList'); wl.innerHTML='';
+  (O.words||[]).forEach((w,k)=>{ const d=document.createElement('div'); d.className='wrow';
+    d.innerHTML='<b></b><button type="button" class="danger">Quitar</button><textarea placeholder="Qué significa (opcional)"></textarea>';
+    $('b',d).textContent=w.w; $('textarea',d).value=w.m||'';
+    $('textarea',d).onchange=e=>{ O.words[k].m=e.target.value.trim(); saveOpts(); vocabChanged(); };
+    $('button',d).onclick=()=>{ O.words.splice(k,1); saveOpts(); vocabChanged(); renderVocab(); };
+    wl.append(d); });
+}
+function vocabChanged(){ relabelKeyboards(); renderNotes(); renderLegend(); showReader(); }
+$('#addWord').onclick=()=>{ const v=$('#newWord').value.trim().toLowerCase(); if(!v) return; O.words=(O.words||[]).slice(); if(!O.words.some(w=>w.w===v)) O.words.push({w:v,m:''}); $('#newWord').value=''; saveOpts(); vocabChanged(); renderVocab(); };
+$('#newWord').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); $('#addWord').click(); } });
 function renderOpts(){
+  renderVocab();
   $('#gradeInputs').innerHTML=O.gradeR.map((r,i)=>`<label>Grado ${i+1}<input type="number" min="3" max="400" step="1" data-g="${i}" value="${r}"></label>`).join('');
   $$('[data-g]').forEach(inp=>inp.onchange=()=>{ const i=+inp.dataset.g; O.gradeR[i]=+inp.value; for(let k=1;k<6;k++) if(O.gradeR[k]<=O.gradeR[k-1]) O.gradeR[k]=O.gradeR[k-1]+1; saveOpts(); renderOpts(); renderNotes(); });
   for(const k of ['hairR','maxR','minAng','halfTol','halfFmt','order','longAng','link','linkA','react','gpsSrc','snapBack','snapFwd','fillAuto','smooth','leadS','leadM','rate']){
@@ -970,14 +1009,14 @@ function renderOpts(){
 }
 $('#btnTestVoice').onclick=()=>speak(O.order==='gd'?'ronda cuatro derecha sigue cinco izquierda, cien, dos y medio izquierda':'ronda derecha cuatro sigue izquierda cinco, cien, izquierda dos y medio', true);
 $('#btnResetOpts').onclick=()=>{ O=JSON.parse(JSON.stringify(DEF)); saveOpts(); renderOpts(); renderNotes(); toast('Ajustes restablecidos'); };
-function renderLegend(){ $('#legend').innerHTML=[1,2,3,4,5,6].map(g=>`<span><i style="background:var(--g${g})"></i>${g}</span>`).join('')+'<span><i style="background:var(--gH)"></i>Horquilla</span><span><i style="background:var(--gA)"></i>Aviso</span>'; }
+function renderLegend(){ $('#legend').innerHTML=[1,2,3,4,5,6].map(g=>`<span><i style="background:var(--g${g})"></i>${g}</span>`).join('')+`<span><i style="background:var(--gH)"></i>${cap(vw('horquilla'))}</span><span><i style="background:var(--gA)"></i>Aviso</span>`; }
 
 /* ================= notas propias: texto, voz y colocación ================= */
 const NUMW={uno:1,una:1,un:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,quince:15,veinte:20,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,cien:100,ciento:100,doscientos:200,trescientos:300,cuatrocientos:400,quinientos:500,seiscientos:600,setecientos:700,ochocientos:800,novecientos:900,mil:1000};
 const DIRW={derecha:'D',izquierda:'I',der:'D',izq:'I',d:'D',i:'I'};
 // Convierte lo dictado o escrito a la notación corta: «derecha dos y medio cierra cien» -> «D2 1/2 cierra 100»
 function normalizeNote(s){
-  let tk=s.toLowerCase().replace(/[.,;:!?¿¡"]/g,' ').replace(/\s+/g,' ').trim().split(' ').filter(Boolean);
+  let tk=vocabIn(s.toLowerCase()).replace(/[.,;:!?¿¡"]/g,' ').replace(/\s+/g,' ').trim().split(' ').filter(Boolean);
   const num=[]; // agrupa números escritos con palabras
   for(let i=0;i<tk.length;i++){
     const t=tk[i], v = NUMW[t]!=null ? NUMW[t] : (/^\d+$/.test(t) ? +t : null);
@@ -1073,17 +1112,25 @@ function makeDictation(btn, onInterim, onFinal){
 }
 
 /* ---- teclado de notas ---- */
+const KBS=[]; function relabelKeyboards(){ KBS.forEach(f=>f()); }
 function makeKeyboard(root, onEnter){
   root.innerHTML=`<div class="kbbar"><button type="button" class="mic">Dictar</button><input class="kbin" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Nota…" aria-label="Nota"><button type="button" class="bk" aria-label="Borrar último">⌫</button><button type="button" class="primary ok">OK</button></div><div class="kbint small muted"></div><div class="kb"></div>`;
   const inp=$('.kbin',root), grid=$('.kb',root), st={ t0:null, handler:onEnter };
   const L=['cierra','abre','ronda','larga','corta','no cortar','½'], M=['50','80','100','150','200','300','y'], W=['rasante','salto','bache','cuidado','piso roto','a','sigue'];
   const cells=[];
   for(let r=0;r<7;r++){
-    cells.push(r<6?{l:'I'+(r+1),c:'L',t:'I'+(r+1)}:{l:'H izq',c:'L',t:'horquilla izquierda'});
-    cells.push({l:L[r],t:L[r]}); cells.push({l:M[r],t:M[r],c:r<6?'n':'k'}); cells.push({l:W[r],t:W[r],c:r>=5?'k':''});
-    cells.push(r<6?{l:'D'+(r+1),c:'R',t:'D'+(r+1)}:{l:'H der',c:'R',t:'horquilla derecha'});
+    cells.push(r<6?{l:'I'+(r+1),c:'L',t:'I'+(r+1)}:{h:'izq',c:'L'});
+    cells.push({l:L[r],t:L[r],v:1}); cells.push({l:M[r],t:M[r],c:r<6?'n':'k'}); cells.push({l:W[r],t:W[r],c:r>=5?'k':'',v:1});
+    cells.push(r<6?{l:'D'+(r+1),c:'R',t:'D'+(r+1)}:{h:'der',c:'R'});
   }
-  cells.forEach(c=>{ const b=document.createElement('button'); b.type='button'; b.textContent=c.l; if(c.c) b.className=c.c; b.onclick=()=>press(c.t); grid.append(b); });
+  const bt=[];
+  cells.forEach(c=>{ const b=document.createElement('button'); b.type='button'; if(c.c) b.className=c.c; b.onclick=()=>press(c.h? vw('horquilla')+' '+(c.h==='izq'?'izquierda':'derecha') : c.v? vw(c.t) : c.t); grid.append(b); bt.push([b,c]); });
+  const xrow=document.createElement('div'); xrow.className='kbx'; grid.after(xrow);
+  function relabel(){
+    bt.forEach(([b,c])=>{ b.textContent= c.h? cap(vw('horquilla')).slice(0,5)+' '+c.h : c.v? vw(c.t) : c.l; });
+    xrow.innerHTML=''; (O.words||[]).forEach(w=>{ if(!w.w) return; const b=document.createElement('button'); b.type='button'; b.textContent=w.w; if(w.m) b.title=w.m; b.onclick=()=>press(w.w); xrow.append(b); });
+  }
+  relabel(); KBS.push(relabel);
   const touch=()=>{ if(!inp.value.trim()) st.t0=Date.now(); };
   function press(t){
     if(t==='½'){ const v=inp.value.trim(); if(/[DI][1-5]$/.test(v)) inp.value=v+' 1/2'; return; }
@@ -1093,7 +1140,7 @@ function makeKeyboard(root, onEnter){
   inp.addEventListener('beforeinput',touch);
   inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); commit(); } });
   $('.ok',root).onclick=commit;
-  $('.bk',root).onclick=()=>{ const tk=inp.value.trim().split(/\s+/); if(tk[tk.length-1]==='1/2') tk.pop(); else if(tk.length>1 && /^(cortar|roto)$/.test(tk[tk.length-1])) tk.splice(-2); else tk.pop(); inp.value=tk.join(' '); if(!inp.value) st.t0=null; };
+  $('.bk',root).onclick=()=>{ let v=inp.value.trim(); const multi=[...VOCAB_BASE.map(vw),...(O.words||[]).map(w=>w.w)].filter(w=>w&&w.includes(' ')).find(w=>v.toLowerCase().endsWith(' '+w.toLowerCase())||v.toLowerCase()===w.toLowerCase()); if(multi){ inp.value=v.slice(0,v.length-multi.length).trim(); if(!inp.value) st.t0=null; return; } const tk=v.split(/\s+/); if(tk[tk.length-1]==='1/2') tk.pop(); else if(tk.length>1 && /^(cortar|roto)$/.test(tk[tk.length-1])) tk.splice(-2); else tk.pop(); inp.value=tk.join(' '); if(!inp.value) st.t0=null; };
   const dict=makeDictation($('.mic',root), t=>{ $('.kbint',root).textContent=t?`Oyendo: ${t}`:''; }, (t,t0)=>st.handler(t,t0));
   return { set(v){ inp.value=v; st.t0=Date.now(); }, clear(){ inp.value=''; st.t0=null; }, setHandler(f){ st.handler=f||onEnter; }, stopDictation(){ dict.stop(); } };
 }
