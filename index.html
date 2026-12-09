@@ -159,6 +159,7 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
   <!-- GRABAR -->
   <section id="v-grabar" class="stack" hidden>
     <h2>Grabar con GPS</h2>
+    <div class="row"><span class="tag" data-gpsstat>GPS del móvil</span><button type="button" data-rbconnect>Conectar RaceBox</button></div>
     <div id="gpsWarn"></div>
     <div class="stats">
       <div class="stat"><b id="recDist">0 m</b><span>Distancia</span></div>
@@ -186,6 +187,7 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
       <span class="tag" id="tagSpd">0 km/h</span>
       <span class="tag" id="tagKm">0,00 km</span>
     </div>
+    <div class="row"><span class="tag" data-gpsstat>GPS del móvil</span><button type="button" data-rbconnect>Conectar RaceBox</button></div>
     <div class="now"><span class="lbl">Siguiente nota</span><div class="big" id="rdNow">—</div><div class="distbar"><i id="rdBar"></i></div><span class="small muted" id="rdDist"></span></div>
     <div class="now next"><span class="lbl">Después</span><div class="big" id="rdNext">—</div></div>
     <label class="chk"><input type="checkbox" id="ctrlMode"> Pasada de control: confirmar, mover o corregir cada nota</label>
@@ -242,6 +244,12 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
       <label class="f">Rellenar los huecos con curvas calculadas<select id="o_fillAuto"><option value="1">Sí</option><option value="0">No</option></select></label>
     </div>
     <div class="card">
+      <b>GPS externo (RaceBox)</b>
+      <p class="small muted">Conecta el RaceBox por Bluetooth para grabar y leer con su posición (hasta 25 Hz). Cierra antes RaceChrono: el RaceBox solo admite una conexión. Funciona en Chrome para Android, abriendo la app desde su dirección propia.</p>
+      <div class="row"><span class="tag" data-gpsstat>GPS del móvil</span><button type="button" class="primary" data-rbconnect>Conectar RaceBox</button></div>
+      <label class="f">Fuente de posición<select id="o_gpsSrc"><option value="auto">RaceBox si está conectado; si no, el móvil</option><option value="phone">Solo el GPS del móvil</option></select></label>
+    </div>
+    <div class="card">
       <b>Lectura en tramo</b>
       <div class="row">
         <label class="f">Anticipación (segundos)<input type="number" id="o_leadS" min="1" max="10" step="0.5"></label>
@@ -280,7 +288,7 @@ const uid = () => Math.random().toString(36).slice(2,10);
 
 /* ================= ajustes ================= */
 const DEF = { gradeR:[15,25,40,60,90,140], hairR:12, maxR:220, minAng:15, halfTol:0.2, halfFmt:'half', order:'dg',
-  longAng:130, link:25, linkA:8, react:2, snapBack:150, snapFwd:100, fillAuto:1, smooth:12, leadS:4, leadM:60, rate:1.25, voice:'' };
+  longAng:130, link:25, linkA:8, react:2, gpsSrc:'auto', snapBack:150, snapFwd:100, fillAuto:1, smooth:12, leadS:4, leadM:60, rate:1.25, voice:'' };
 let O = Object.assign({}, DEF, store.get('pn_opts', {}));
 function saveOpts(){ store.set('pn_opts', O); }
 
@@ -743,12 +751,12 @@ const GEO_OPTS={ enableHighAccuracy:true, maximumAge:0, timeout:15000 };
 const REC={ on:false, watch:null, ll:[], xy:[], t:[], cum:[], notes:[], P:null, dist:0, marks:[], lastSpoken:0 };
 $('#btnRec').onclick=()=>{
   if(REC.on) return;
-  if(!navigator.geolocation){ $('#gpsWarn').innerHTML='<div class="warn err">Este navegador no tiene GPS.</div>'; return; }
+  if(!navigator.geolocation && !useRB()){ $('#gpsWarn').innerHTML='<div class="warn err">Este navegador no tiene GPS.</div>'; return; }
   Object.assign(REC,{ on:true, ll:[], xy:[], t:[], cum:[], notes:[], P:null, dist:0, marks:[], lastSpoken:0 }); renderRecList();
   $('#gpsWarn').innerHTML='<div class="warn">Buscando señal GPS…</div>';
   $('#btnRec').disabled=true; $('#btnRecStop').disabled=false; $$('[data-mark]').forEach(b=>b.disabled=false);
   keepAwake(true);
-  REC.watch=navigator.geolocation.watchPosition(onRecPos, e=>{ $('#gpsWarn').innerHTML=`<div class="warn err"></div>`; $('#gpsWarn .warn').textContent=gpsErrorText(e); if(e.code===1) stopRec(false); }, GEO_OPTS);
+  REC.watch=watchPos(onRecPos, e=>{ $('#gpsWarn').innerHTML=`<div class="warn err"></div>`; $('#gpsWarn .warn').textContent=gpsErrorText(e); if(e.code===1) stopRec(false); }, 40);
 };
 function onRecPos(p){
   const c=p.coords; $('#recAcc').textContent=Math.round(c.accuracy)+' m'; $('#recSpd').textContent=c.speed!=null?Math.round(c.speed*3.6):'–';
@@ -767,7 +775,7 @@ function onRecPos(p){
   }
 }
 function stopRec(save=true){
-  if(REC.watch!=null) navigator.geolocation.clearWatch(REC.watch);
+  if(REC.watch) REC.watch();
   REC.watch=null; REC.on=false; keepAwake(false);
   $('#btnRec').disabled=false; $('#btnRecStop').disabled=true; $$('[data-mark]').forEach(b=>b.disabled=true);
   if(!save) return;
@@ -817,7 +825,7 @@ function onReadPos(lat,lon,spd,acc){
   const onRoute=r.off<50;
   $('#tagRoute').textContent=onRoute?`en ruta (${Math.round(r.off)} m)`:`fuera de ruta ${Math.round(r.off)} m`;
   $('#tagRoute').className='tag '+(onRoute?'on':'bad');
-  if(acc!=null) $('#tagGps').textContent=`GPS ±${Math.round(acc)} m`;
+  if(acc!=null) $('#tagGps').textContent=`${srcName()} ±${acc<3?acc.toFixed(1):Math.round(acc)} m`;
   maps.read.pos=[x,y];
   if(onRoute){
     if(r.s>RD.s-20) RD.s=r.s;    // no retroceder por ruido
@@ -840,7 +848,7 @@ function onReadPos(lat,lon,spd,acc){
   maps.read.follow=true; if(maps.read.sc<0.8) maps.read.sc=1.5; maps.read.draw();
 }
 function stopReading(){
-  if(RD.watch!=null) navigator.geolocation.clearWatch(RD.watch);
+  if(RD.watch) RD.watch();
   if(RD.sim) clearInterval(RD.sim);
   RD.watch=null; RD.sim=null; RD.mode=null; RD.lastFix=null;
   $('#btnRead').textContent='Empezar con GPS'; $('#btnSim').textContent='Simular';
@@ -850,11 +858,11 @@ function stopReading(){
 function prepStart(){ if(!cur){ toast('Abre primero un tramo'); return false; } RD.s=0; RD.idx=0; RD.spoken=-1; RD.lastFix=null; RD.hist=[]; RD.lastId=null; renderCtrl(); speak('Salida', true); keepAwake(true); return true; }
 $('#btnRead').onclick=()=>{
   if(RD.mode){ stopReading(); return; }
-  if(!navigator.geolocation){ toast('Este navegador no tiene GPS'); return; }
+  if(!navigator.geolocation && !useRB()){ toast('Este navegador no tiene GPS'); return; }
   if(!prepStart()) return;
   RD.mode='gps'; $('#btnRead').textContent='Parar'; $('#tagGps').textContent='Buscando GPS…';
-  RD.watch=navigator.geolocation.watchPosition(p=>{ if(p.coords.accuracy>40){ $('#tagGps').textContent=`GPS ±${Math.round(p.coords.accuracy)} m (malo)`; return; } $('#tagGps').className='tag on'; onReadPos(p.coords.latitude,p.coords.longitude,p.coords.speed,p.coords.accuracy); },
-    e=>{ $('#tagGps').textContent='GPS sin permiso'; $('#tagGps').className='tag bad'; if(e.code===1){ stopReading(); $('#tagGps').textContent='GPS bloqueado'; $('#tagGps').className='tag bad'; toast(gpsErrorText(e), 9000); } }, GEO_OPTS);
+  RD.watch=watchPos(p=>{ if(p.coords.accuracy>40){ $('#tagGps').textContent=`${srcName()} ±${Math.round(p.coords.accuracy)} m (malo)`; return; } $('#tagGps').className='tag on'; onReadPos(p.coords.latitude,p.coords.longitude,p.coords.speed,p.coords.accuracy); },
+    e=>{ $('#tagGps').textContent='GPS sin permiso'; $('#tagGps').className='tag bad'; if(e.code===1){ stopReading(); $('#tagGps').textContent='GPS bloqueado'; $('#tagGps').className='tag bad'; toast(gpsErrorText(e), 9000); } }, 100);
 };
 // simulación: velocidad limitada por adherencia lateral, frenada y aceleración
 function speedProfile(vmax){
@@ -884,7 +892,7 @@ $('#btnRepeat').onclick=()=>{ const ns=cur?.notes; if(!ns) return; const n=ns[Ma
 function renderOpts(){
   $('#gradeInputs').innerHTML=O.gradeR.map((r,i)=>`<label>Grado ${i+1}<input type="number" min="3" max="400" step="1" data-g="${i}" value="${r}"></label>`).join('');
   $$('[data-g]').forEach(inp=>inp.onchange=()=>{ const i=+inp.dataset.g; O.gradeR[i]=+inp.value; for(let k=1;k<6;k++) if(O.gradeR[k]<=O.gradeR[k-1]) O.gradeR[k]=O.gradeR[k-1]+1; saveOpts(); renderOpts(); renderNotes(); });
-  for(const k of ['hairR','maxR','minAng','halfTol','halfFmt','order','longAng','link','linkA','react','snapBack','snapFwd','fillAuto','smooth','leadS','leadM','rate']){
+  for(const k of ['hairR','maxR','minAng','halfTol','halfFmt','order','longAng','link','linkA','react','gpsSrc','snapBack','snapFwd','fillAuto','smooth','leadS','leadM','rate']){
     const el=$('#o_'+k); el.value=String(O[k]);
     el.onchange=()=>{ O[k]= (el.tagName==='SELECT' && isNaN(+el.value)) ? el.value : +el.value; saveOpts(); renderNotes(); showReader(); renderLegend(); };
   }
@@ -1095,6 +1103,85 @@ $('#cEdit').onclick=()=>{
 };
 const CTRL_HINT=()=>`Una nota nueva se coloca donde estabas ${String(O.react).replace('.',',')} s antes de empezar a escribirla o dictarla.`;
 $('#ctrlMode').onchange=()=>{ $('#ctrlBox').hidden=!$('#ctrlMode').checked; $('#ctrlHint').textContent=CTRL_HINT(); renderCtrl(); };
+
+/* ================= GPS externo RaceBox (Bluetooth LE) ================= */
+const RB_SVC='6e400001-b5a3-f393-e0a9-e50e24dcca9e', RB_TX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const RB={ dev:null, ch:null, buf:new Uint8Array(0), subs:new Set(), last:null, hz:0, cnt:0, t0:0, tries:0, wanted:false };
+const rbOn=()=>!!RB.ch;
+const useRB=()=>O.gpsSrc!=='phone' && rbOn();
+function rbFeed(chunk){
+  const b=new Uint8Array(RB.buf.length+chunk.length); b.set(RB.buf); b.set(chunk, RB.buf.length);
+  let i=0;
+  while(true){
+    while(i+1<b.length && !(b[i]===0xB5 && b[i+1]===0x62)) i++;
+    if(b.length-i<8) break;
+    const plen=b[i+4]|(b[i+5]<<8), tot=plen+8;
+    if(plen>504){ i+=2; continue; }
+    if(b.length-i<tot) break;
+    let a=0,c=0; for(let k=i+2;k<i+6+plen;k++){ a=(a+b[k])&255; c=(c+a)&255; }
+    if(a===b[i+6+plen] && c===b[i+7+plen]){ if(b[i+2]===0xFF && b[i+3]===0x01 && plen>=80) rbData(new DataView(b.buffer, b.byteOffset+i+6, plen)); i+=tot; }
+    else i+=2;
+  }
+  RB.buf=b.slice(i); if(RB.buf.length>2048) RB.buf=new Uint8Array(0);
+}
+function rbData(dv){
+  const fix=dv.getUint8(20), valid=(dv.getUint8(21)&1)===1 && fix>=2;
+  const p={ coords:{ latitude:dv.getInt32(28,true)/1e7, longitude:dv.getInt32(24,true)/1e7,
+      accuracy: valid ? dv.getUint32(40,true)/1000 : 9999, speed:dv.getInt32(48,true)/1000, heading:dv.getInt32(52,true)/1e5 },
+    timestamp:Date.now(), sv:dv.getUint8(23), fix, valid };
+  RB.last=p; RB.cnt++;
+  const now=p.timestamp; if(now-RB.t0>=1000){ RB.hz=Math.round(RB.cnt*1000/(now-RB.t0)); RB.cnt=0; RB.t0=now; rbStatus(); }
+  RB.subs.forEach(f=>f(p));
+}
+async function rbAttach(){
+  const srv=await RB.dev.gatt.connect();
+  const svc=await srv.getPrimaryService(RB_SVC);
+  const ch=await svc.getCharacteristic(RB_TX);
+  ch.addEventListener('characteristicvaluechanged', e=>{ const v=e.target.value; rbFeed(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); });
+  await ch.startNotifications();
+  RB.ch=ch; RB.tries=0; RB.t0=Date.now(); RB.cnt=0; rbStatus();
+}
+async function rbConnect(){
+  if(!navigator.bluetooth){ toast('Este navegador no permite Bluetooth. Usa Chrome en Android y abre la app desde su dirección propia (no dentro de Claude).', 8000); return; }
+  if(rbOn()){ RB.wanted=false; try{ RB.dev.gatt.disconnect(); }catch(_){} RB.ch=null; rbStatus(); return; }
+  try{
+    RB.dev=await navigator.bluetooth.requestDevice({ filters:[{namePrefix:'RaceBox'}], optionalServices:[RB_SVC] });
+    RB.wanted=true;
+    RB.dev.addEventListener('gattserverdisconnected', rbLost);
+    rbStatus('Conectando…'); await rbAttach(); toast(`Conectado a ${RB.dev.name}`);
+  }catch(e){ RB.ch=null; rbStatus(); if(e && e.name!=='NotFoundError') toast('No se pudo conectar. Cierra RaceChrono (el RaceBox solo admite una conexión) y vuelve a intentarlo.', 7000); }
+}
+async function rbLost(){
+  RB.ch=null; rbStatus();
+  if(!RB.wanted) return;
+  if(REC.on || RD.mode==='gps') speak('Atención, RaceBox desconectado');
+  while(RB.wanted && !RB.ch && RB.tries<6){
+    RB.tries++; rbStatus(`Reconectando (${RB.tries})…`);
+    await new Promise(r=>setTimeout(r, 1500*RB.tries));
+    try{ await rbAttach(); if(REC.on || RD.mode==='gps') speak('RaceBox conectado'); }catch(_){}
+  }
+  if(!RB.ch) rbStatus();
+}
+function rbStatus(msg){
+  const p=RB.last, txt = msg ? msg
+    : !rbOn() ? 'GPS del móvil'
+    : `${RB.dev.name.replace(/\s*\d{6,}$/,'')} · ${RB.hz} Hz · ${p? p.sv:0} sat · ${p&&p.valid? '±'+p.coords.accuracy.toFixed(1)+' m' : 'sin posición'}`;
+  $$('[data-gpsstat]').forEach(el=>{ el.textContent=txt; el.className='tag '+(rbOn() && p && p.valid ? 'on' : ''); });
+  $$('[data-rbconnect]').forEach(b=>{ b.textContent = rbOn() ? 'Desconectar RaceBox' : 'Conectar RaceBox'; });
+}
+// Fuente de posición común: RaceBox si está conectado, si no el GPS del móvil. Devuelve la función para parar.
+function watchPos(onPos, onErr, minDt){
+  if(useRB()){
+    let last=0; const f=p=>{ if(p.timestamp-last<minDt) return; last=p.timestamp; onPos(p); };
+    RB.subs.add(f); return ()=>RB.subs.delete(f);
+  }
+  if(!navigator.geolocation){ onErr({code:2}); return ()=>{}; }
+  const id=navigator.geolocation.watchPosition(onPos, onErr, GEO_OPTS);
+  return ()=>navigator.geolocation.clearWatch(id);
+}
+const srcName=()=>useRB()?'RaceBox':'GPS';
+$$('[data-rbconnect]').forEach(b=>b.onclick=rbConnect);
+rbStatus();
 
 /* ================= navegación ================= */
 function go(v){
