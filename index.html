@@ -83,6 +83,7 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
 .err{border-left-color:var(--danger)}
 /* Pantalla de lectura en tramo */
 .reader{display:flex;flex-direction:column;gap:10px}
+.voicebar{flex-wrap:nowrap;align-items:center}.voicebar>button{flex:1}.voicebar .tag{white-space:nowrap}#btnMute.muted{background:var(--bad,#c0392b);color:#fff}
 .now{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:14px 16px;min-height:150px;display:flex;flex-direction:column;justify-content:center}
 .now .lbl{font:600 12px var(--body);text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
 .now .big{font-family:var(--display);font-weight:800;font-size:clamp(40px,12vw,76px);line-height:1;text-transform:uppercase;overflow-wrap:anywhere}
@@ -190,6 +191,16 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
     <div class="row"><span class="tag" data-gpsstat>GPS del móvil</span><button type="button" data-rbconnect>Conectar RaceBox</button></div>
     <div class="now"><span class="lbl">Siguiente nota</span><div class="big" id="rdNow">—</div><div class="distbar"><i id="rdBar"></i></div><span class="small muted" id="rdDist"></span></div>
     <div class="now next"><span class="lbl">Después</span><div class="big" id="rdNext">—</div></div>
+    <div class="row voicebar">
+      <button class="big" id="btnMute">Silenciar</button>
+      <button class="big" id="btnRepeat">Repetir</button>
+    </div>
+    <div class="row voicebar">
+      <button id="leadMinus">Cantar más tarde</button><span class="tag" id="leadVal"></span><button id="leadPlus">Cantar antes</button>
+    </div>
+    <div class="row voicebar">
+      <button id="rateMinus">Voz más lenta</button><span class="tag" id="rateVal"></span><button id="ratePlus">Voz más rápida</button>
+    </div>
     <label class="chk"><input type="checkbox" id="ctrlMode"> Pasada de control: confirmar, mover o corregir cada nota</label>
     <div id="ctrlBox" class="card" hidden>
       <div class="row"><span class="tag" id="ctrlPend"></span><span class="small muted" id="ctrlKm"></span></div>
@@ -206,7 +217,6 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
     <div class="row">
       <label class="f">Velocidad máx. simulación<select id="simVmax"><option value="60">60 km/h</option><option value="90">90 km/h</option><option value="120" selected>120 km/h</option><option value="150">150 km/h</option></select></label>
       <label class="f">Aceleración<select id="simMul"><option value="1">×1 real</option><option value="2">×2</option><option value="4">×4</option></select></label>
-      <button id="btnRepeat">Repetir nota</button>
     </div>
   </section>
 
@@ -788,7 +798,7 @@ function stopRec(save=true){
 $('#btnRecStop').onclick=()=>stopRec(true);
 
 /* ================= lectura en tramo ================= */
-const RD={ mode:null, watch:null, s:0, idx:0, sim:null, lastFix:null, spd:0, spoken:-1, hist:[], lastId:null };
+const RD={ mode:null, watch:null, s:0, idx:0, sim:null, lastFix:null, spd:0, spoken:-1, hist:[], lastId:null, muted:false };
 function resetReader(){
   stopReading();
   RD.s=0; RD.idx=0; RD.spoken=-1; maps.read.pos=null;
@@ -839,7 +849,7 @@ function onReadPos(lat,lon,spd,acc){
       let txt=noteText(ns[RD.idx],true), j=RD.idx;
       const linked=n=> n.custom ? /\b(y|a|sigue)$/.test(n.custom) : n.link;
       while(linked(ns[j]) && ns[j+1]){ j++; txt+=' '+noteText(ns[j],true); }
-      speak(txt); RD.lastId=ns[RD.idx].id; RD.spoken=j; RD.idx=j+1; renderCtrl();
+      if(!RD.muted) speak(txt); RD.lastId=ns[RD.idx].id; RD.spoken=j; RD.idx=j+1; renderCtrl();
     }
   }
   RD.hist.push([Date.now(), RD.s]); if(RD.hist.length>300) RD.hist.shift();
@@ -855,7 +865,7 @@ function stopReading(){
   $('#tagGps').textContent='GPS apagado'; $('#tagGps').className='tag';
   keepAwake(false);
 }
-function prepStart(){ if(!cur){ toast('Abre primero un tramo'); return false; } RD.s=0; RD.idx=0; RD.spoken=-1; RD.lastFix=null; RD.hist=[]; RD.lastId=null; renderCtrl(); speak('Salida', true); keepAwake(true); return true; }
+function prepStart(){ if(!cur){ toast('Abre primero un tramo'); return false; } RD.s=0; RD.idx=0; RD.spoken=-1; RD.lastFix=null; RD.hist=[]; RD.lastId=null; if(RD.muted) setMute(false); renderCtrl(); speak('Salida', true); keepAwake(true); return true; }
 $('#btnRead').onclick=()=>{
   if(RD.mode){ stopReading(); return; }
   if(!navigator.geolocation && !useRB()){ toast('Este navegador no tiene GPS'); return; }
@@ -887,6 +897,24 @@ $('#btnSim').onclick=()=>{
   }, dt*1000);
 };
 $('#btnRepeat').onclick=()=>{ const ns=cur?.notes; if(!ns) return; const n=ns[Math.max(0,RD.spoken)]; if(n) speak(noteText(n,true), true); };
+// Controles del copiloto durante el tramo
+function setMute(m){
+  RD.muted=m; const b=$('#btnMute'); b.textContent=m?'Reanudar':'Silenciar'; b.classList.toggle('muted',m);
+  if(m){ if('speechSynthesis' in window) speechSynthesis.cancel(); return; }
+  // al reanudar: canta ya la siguiente nota (las pasadas en silencio se saltan)
+  const ns=cur?.notes; if(!ns || !RD.mode){ return; }
+  while(RD.idx<ns.length && ns[RD.idx].sEnd < RD.s-10) RD.idx++;
+  RD.spoken=RD.idx-1;
+  const n=ns[RD.idx]; if(n){ const d=Math.max(0,Math.round((n.s-RD.s)/10)*10); speak((d>20?`A ${d}, `:'')+noteText(n,true), true); RD.lastId=n.id; RD.spoken=RD.idx; RD.idx++; renderCtrl(); }
+}
+$('#btnMute').onclick=()=>setMute(!RD.muted);
+function showVoiceVals(){ $('#leadVal').textContent=`${String(O.leadS).replace('.',',')} s`; $('#rateVal').textContent=`×${O.rate.toFixed(1).replace('.',',')}`; }
+function adjOpt(k,d,min,max){ O[k]=Math.round(Math.min(max,Math.max(min,O[k]+d))*10)/10; saveOpts(); showVoiceVals(); const el=$('#o_'+k); if(el) el.value=String(O[k]); }
+$('#leadMinus').onclick=()=>{ adjOpt('leadS',-0.5,1,10); toast(`Cantará ${String(O.leadS).replace('.',',')} s antes de la curva`); };
+$('#leadPlus').onclick=()=>{ adjOpt('leadS',0.5,1,10); toast(`Cantará ${String(O.leadS).replace('.',',')} s antes de la curva`); };
+$('#rateMinus').onclick=()=>{ adjOpt('rate',-0.1,0.7,2); speak('Así', true); };
+$('#ratePlus').onclick=()=>{ adjOpt('rate',0.1,0.7,2); speak('Así', true); };
+showVoiceVals();
 
 /* ================= ajustes UI ================= */
 function renderOpts(){
@@ -894,7 +922,7 @@ function renderOpts(){
   $$('[data-g]').forEach(inp=>inp.onchange=()=>{ const i=+inp.dataset.g; O.gradeR[i]=+inp.value; for(let k=1;k<6;k++) if(O.gradeR[k]<=O.gradeR[k-1]) O.gradeR[k]=O.gradeR[k-1]+1; saveOpts(); renderOpts(); renderNotes(); });
   for(const k of ['hairR','maxR','minAng','halfTol','halfFmt','order','longAng','link','linkA','react','gpsSrc','snapBack','snapFwd','fillAuto','smooth','leadS','leadM','rate']){
     const el=$('#o_'+k); el.value=String(O[k]);
-    el.onchange=()=>{ O[k]= (el.tagName==='SELECT' && isNaN(+el.value)) ? el.value : +el.value; saveOpts(); renderNotes(); showReader(); renderLegend(); };
+    el.onchange=()=>{ O[k]= (el.tagName==='SELECT' && isNaN(+el.value)) ? el.value : +el.value; saveOpts(); renderNotes(); showReader(); renderLegend(); if(window.showVoiceVals) showVoiceVals(); };
   }
   $('#o_voice').onchange=()=>{ O.voice=$('#o_voice').value; saveOpts(); };
 }
