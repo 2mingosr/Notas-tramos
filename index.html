@@ -244,8 +244,8 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
       <div class="row">
         <label class="f">«Ronda» desde giro (°)<input type="number" id="o_longAng" min="60" max="270" step="5"></label>
         <label class="f">«Gancho» (larga que cierra) desde (m, 0 = nunca)<input type="number" id="o_hookLen" min="0" max="300" step="10"></label>
-        <label class="f">Pegadas: «y» (misma mano) o «a» (cambio de mano) si hay menos de (m)<input type="number" id="o_linkA" min="0" max="40" step="1"></label>
-        <label class="f">«Sigue» si hay menos de (m)<input type="number" id="o_link" min="0" max="80" step="5"></label>
+        <label class="f">«Sigue» si hay menos de (m)<input type="number" id="o_link" min="0" max="60" step="1"></label>
+        <label class="f">«y» (misma mano) o «a» (cambio de mano) si hay menos de (m)<input type="number" id="o_linkA" min="0" max="80" step="1"></label>
         <label class="f">Distancias que dices (m)<input id="o_dists" inputmode="numeric"></label>
         <label class="f">No decir distancia a partir de (m)<input type="number" id="o_maxDist" min="100" max="2000" step="50"></label>
         <label class="f">Suavizado del trazado (m)<input type="number" id="o_smooth" min="4" max="40" step="1"></label>
@@ -314,12 +314,12 @@ const uid = () => Math.random().toString(36).slice(2,10);
 
 /* ================= ajustes ================= */
 const DEF = { gradeR:[15,25,40,60,90,140], hairR:12, maxR:220, minAng:15, halfTol:0.2, halfFmt:'half', order:'dg',
-  longAng:130, link:25, linkA:10, dists:'50, 80, 100, 120, 150, 200', maxDist:250, react:2, gpsSrc:'auto', snapBack:150, snapFwd:100, fillAuto:1, smooth:12, leadS:4, leadM:60, rate:1.25, voice:'', vocab:{horquilla:'pin'}, words:[{w:'arco',m:'curva larga y ancha: trazada interior, exterior, interior'}], hookLen:80, arcLen:0 };
+  longAng:130, link:20, linkA:30, dists:'50, 80, 100, 120, 150, 200', maxDist:250, react:2, gpsSrc:'auto', snapBack:150, snapFwd:100, fillAuto:1, smooth:12, leadS:4, leadM:60, rate:1.25, voice:'', vocab:{horquilla:'pin'}, words:[{w:'arco',m:'curva larga y ancha: trazada interior, exterior, interior'}], hookLen:80, arcLen:0 };
 let O = Object.assign({}, DEF, store.get('pn_opts', {}));
 // «gancho» pasa a ser palabra de la app (se detecta del trazado): se quita de las palabras propias
 if(Array.isArray(O.words)) O.words=O.words.filter(w=>w.w!=='gancho');
 // «arco» depende de la trazada, no del dibujo de la curva: no se calcula, lo pone Domingo
-O.arcLen=0; if(O.linkA===8) O.linkA=10; if(Array.isArray(O.words) && !O.words.some(w=>w.w==='arco')) O.words.unshift({w:'arco',m:DEF.words[0].m});
+O.arcLen=0; if(O.linkA<=10){ O.linkA=30; O.link=20; } if(Array.isArray(O.words) && !O.words.some(w=>w.w==='arco')) O.words.unshift({w:'arco',m:DEF.words[0].m});
 function saveOpts(){ store.set('pn_opts', O); }
 /* ---- vocabulario propio: palabras de serie renombradas y palabras nuevas ---- */
 const VOCAB_BASE=['horquilla','gancho','ronda','cierra','abre','larga','corta','no cortar','estrecha','rasante','salto','bache','cuidado','piso roto','sigue'];
@@ -466,9 +466,9 @@ function linkDistances(notes, opt=O){
     c.dist=null; c.link=false; c.linkWord=null;
     if(!nx) continue;
     const gap=nx.s-c.sEnd;
-    // reglas de Domingo: muy pegadas «y» (misma mano) / «a» (cambio de mano); hasta ~20 m «sigue»; luego 50, 80, 100… y nada si está lejos
-    if(gap<opt.linkA){ c.link=true; c.linkWord = nx.dir===c.dir ? 'y' : 'a'; }
-    else if(gap<opt.link){ c.link=true; c.linkWord='sigue'; }
+    // reglas de Domingo: hasta ~20 m «sigue»; hasta ~30 m «y» (misma mano) / «a» (cambio de mano); luego 50, 80, 100… y nada si está lejos
+    if(gap<opt.link){ c.link=true; c.linkWord='sigue'; }
+    else if(gap<opt.linkA){ c.link=true; c.linkWord = nx.dir===c.dir ? 'y' : 'a'; }
     else if(gap<opt.maxDist) c.dist=roundDist(gap, opt);
   }
 }
