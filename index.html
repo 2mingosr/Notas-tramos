@@ -244,8 +244,9 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
       <div class="row">
         <label class="f">«Ronda» desde giro (°)<input type="number" id="o_longAng" min="60" max="270" step="5"></label>
         <label class="f">«Gancho» (larga que cierra) desde (m, 0 = nunca)<input type="number" id="o_hookLen" min="0" max="300" step="10"></label>
-        <label class="f">«Sigue» si hay menos de (m)<input type="number" id="o_link" min="0" max="60" step="1"></label>
-        <label class="f">«y» (misma mano) o «a» (cambio de mano) si hay menos de (m)<input type="number" id="o_linkA" min="0" max="80" step="1"></label>
+        <label class="f">Enlazar («y», «a», «sigue») si hay menos de (m)<input type="number" id="o_linkA" min="0" max="80" step="1"></label>
+        <label class="f">«Con» (inmediata) si hay menos de (m)<input type="number" id="o_link" min="0" max="20" step="1"></label>
+        <label class="f">«Sigue» si la siguiente es de grado (o más)<select id="o_sigueG"><option value="5">5 o 6</option><option value="6">Solo 6</option><option value="7">Nunca</option></select></label>
         <label class="f">Distancias que dices (m)<input id="o_dists" inputmode="numeric"></label>
         <label class="f">No decir distancia a partir de (m)<input type="number" id="o_maxDist" min="100" max="2000" step="50"></label>
         <label class="f">Suavizado del trazado (m)<input type="number" id="o_smooth" min="4" max="40" step="1"></label>
@@ -314,12 +315,12 @@ const uid = () => Math.random().toString(36).slice(2,10);
 
 /* ================= ajustes ================= */
 const DEF = { gradeR:[15,25,40,60,90,140], hairR:12, maxR:220, minAng:15, halfTol:0.2, halfFmt:'half', order:'dg',
-  longAng:130, link:20, linkA:30, dists:'50, 80, 100, 120, 150, 200', maxDist:250, react:2, gpsSrc:'auto', snapBack:150, snapFwd:100, fillAuto:1, smooth:12, leadS:4, leadM:60, rate:1.25, voice:'', vocab:{horquilla:'pin'}, words:[{w:'arco',m:'curva larga y ancha: trazada interior, exterior, interior'}], hookLen:80, arcLen:0 };
+  longAng:130, link:5, linkA:30, sigueG:5, dists:'50, 80, 100, 120, 150, 200', maxDist:250, react:2, gpsSrc:'auto', snapBack:150, snapFwd:100, fillAuto:1, smooth:12, leadS:4, leadM:60, rate:1.25, voice:'', vocab:{horquilla:'pin'}, words:[{w:'arco',m:'curva larga y ancha: trazada interior, exterior, interior'},{w:'con',m:'la siguiente va inmediata, a unos 5 m'},{w:'cae',m:'la siguiente me cae encima'}], hookLen:80, arcLen:0 };
 let O = Object.assign({}, DEF, store.get('pn_opts', {}));
 // «gancho» pasa a ser palabra de la app (se detecta del trazado): se quita de las palabras propias
 if(Array.isArray(O.words)) O.words=O.words.filter(w=>w.w!=='gancho');
 // «arco» depende de la trazada, no del dibujo de la curva: no se calcula, lo pone Domingo
-O.arcLen=0; if(O.linkA<=10){ O.linkA=30; O.link=20; } if(Array.isArray(O.words) && !O.words.some(w=>w.w==='arco')) O.words.unshift({w:'arco',m:DEF.words[0].m});
+O.arcLen=0; if(!O.linksV2){ O.linkA=30; O.link=5; O.sigueG=5; O.linksV2=1; } if(Array.isArray(O.words) && !O.words.some(w=>w.w==='arco')) O.words.unshift({w:'arco',m:DEF.words[0].m}); for(const w of DEF.words.slice(1)) if(Array.isArray(O.words) && !O.words.some(x=>x.w===w.w)) O.words.push({...w});
 function saveOpts(){ store.set('pn_opts', O); }
 /* ---- vocabulario propio: palabras de serie renombradas y palabras nuevas ---- */
 const VOCAB_BASE=['horquilla','gancho','ronda','cierra','abre','larga','corta','no cortar','estrecha','rasante','salto','bache','cuidado','piso roto','sigue'];
@@ -466,9 +467,10 @@ function linkDistances(notes, opt=O){
     c.dist=null; c.link=false; c.linkWord=null;
     if(!nx) continue;
     const gap=nx.s-c.sEnd;
-    // reglas de Domingo: hasta ~20 m «sigue»; hasta ~30 m «y» (misma mano) / «a» (cambio de mano); luego 50, 80, 100… y nada si está lejos
-    if(gap<opt.link){ c.link=true; c.linkWord='sigue'; }
-    else if(gap<opt.linkA){ c.link=true; c.linkWord = nx.dir===c.dir ? 'y' : 'a'; }
+    // reglas de Domingo (9-12-2026): inmediata (~5 m) «con»; hasta 30 m «sigue» si la siguiente es rápida (5-6),
+    // si no «y» (misma mano: me abro para entrar) o «a» (cambio de mano: me quedo pegado al interior); 30-50 m «50»… y nada a partir de 250 m
+    if(gap<opt.link){ c.link=true; c.linkWord='con'; }
+    else if(gap<opt.linkA){ c.link=true; c.linkWord = (!nx.hair && nx.grade!=null && nx.grade>=+opt.sigueG) ? 'sigue' : nx.dir===c.dir ? 'y' : 'a'; }
     else if(gap<opt.maxDist) c.dist=roundDist(gap, opt);
   }
 }
@@ -484,7 +486,7 @@ function gradeStr(g, spoken){
 }
 function noteText(n, spoken=false){ return vocabOut(noteText0(n, spoken)); }
 // ¿La nota dictada ya trae enlace («y», «a», «sigue») o distancia al final?
-const hasLinkWord=t=>/\b(y|a|sigue)$/.test(t||'');
+const hasLinkWord=t=>/\b(y|a|sigue|con)$/.test(t||'');
 const hasTail=t=>hasLinkWord(t) || /\b\d{2,4}$/.test(t||'');
 // Si no lo dijo, se añade lo calculado del trazado (misma regla que las calculadas)
 function autoTail(n, spoken){
@@ -694,7 +696,7 @@ function editorFor(n){
       <label class="f">Grado<select data-k="grade">${['H',1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6].map(g=>`<option value="${g}">${g==='H'?cap(vw('horquilla')):gradeStr(g)}</option>`).join('')}</select></label>
     </div>
     <div class="row">${['gancho','arco','ronda','abre','cierra','no cortar','cuidado','estrecha'].map(m=>`<label class="chk"><input type="checkbox" data-m="${m}">${vw(m)}</label>`).join('')}</div>
-    <label class="f">Enlace con la siguiente<select data-k="lnk"><option value="auto">Automático</option><option value="dist">Distancia</option><option value="y">y</option><option value="a">a</option><option value="sigue">sigue</option></select></label>`;
+    <label class="f">Enlace con la siguiente<select data-k="lnk"><option value="auto">Automático</option><option value="dist">Distancia</option><option value="y">y</option><option value="a">a</option><option value="sigue">sigue</option><option value="con">con</option></select></label>`;
     $('[data-k=dir]',ed).value=n.dir; $('[data-k=grade]',ed).value=n.hair?'H':String(n.grade);
     $('[data-k=lnk]',ed).value=n.linkFixed?(n.link?n.linkWord:'dist'):'auto';
     $$('[data-m]',ed).forEach(c=>c.checked=n.mods.includes(c.dataset.m));
@@ -1038,9 +1040,9 @@ function renderOpts(){
   renderVocab();
   $('#gradeInputs').innerHTML=O.gradeR.map((r,i)=>`<label>Grado ${i+1}<input type="number" min="3" max="400" step="1" data-g="${i}" value="${r}"></label>`).join('');
   $$('[data-g]').forEach(inp=>inp.onchange=()=>{ const i=+inp.dataset.g; O.gradeR[i]=+inp.value; for(let k=1;k<6;k++) if(O.gradeR[k]<=O.gradeR[k-1]) O.gradeR[k]=O.gradeR[k-1]+1; saveOpts(); renderOpts(); renderNotes(); });
-  for(const k of ['hairR','maxR','minAng','halfTol','halfFmt','order','longAng','hookLen','link','linkA','dists','maxDist','react','gpsSrc','snapBack','snapFwd','fillAuto','smooth','leadS','leadM','rate']){
+  for(const k of ['hairR','maxR','minAng','halfTol','halfFmt','order','longAng','hookLen','link','linkA','sigueG','dists','maxDist','react','gpsSrc','snapBack','snapFwd','fillAuto','smooth','leadS','leadM','rate']){
     const el=$('#o_'+k); el.value=String(O[k]);
-    el.onchange=()=>{ O[k]= k==='dists' ? el.value : (el.tagName==='SELECT' && isNaN(+el.value)) ? el.value : +el.value; saveOpts(); if(cur && /^(link|linkA|dists|maxDist)$/.test(k)){ linkDistances(cur.notes); saveStages(); } renderNotes(); showReader(); renderLegend(); if(window.showVoiceVals) showVoiceVals(); };
+    el.onchange=()=>{ O[k]= k==='dists' ? el.value : (el.tagName==='SELECT' && isNaN(+el.value)) ? el.value : +el.value; saveOpts(); if(cur && /^(link|linkA|sigueG|dists|maxDist)$/.test(k)){ linkDistances(cur.notes); saveStages(); } renderNotes(); showReader(); renderLegend(); if(window.showVoiceVals) showVoiceVals(); };
   }
   $('#o_voice').onchange=()=>{ O.voice=$('#o_voice').value; saveOpts(); };
 }
