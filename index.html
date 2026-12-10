@@ -494,6 +494,19 @@ function noteText(n, spoken=false){ return vocabOut(noteText0(n, spoken)); }
 const hasLinkWord=t=>/\b(y|a|sigue|con)$/.test(t||'');
 const hasTail=t=>hasLinkWord(t) || /\b\d{2,4}$/.test(t||'');
 // Si no lo dijo, se añade lo calculado del trazado (misma regla que las calculadas)
+// Notas que se cantan juntas: si una curva acaba en «con», «y», «a» o «sigue», la siguiente CURVA va en la misma frase
+// aunque se haya colocado más tarde; los avisos que queden en medio se dicen después, para no perderlos.
+function chainFrom(ns, i){
+  const linked=n=> n.kind==='curva' && (n.custom && hasTail(n.custom) ? hasLinkWord(n.custom) : n.link);
+  let txt=noteText(ns[i],true), j=i, pend=[];
+  while(linked(ns[j])){
+    let k=j+1; const av=[]; while(k<ns.length && ns[k].kind!=='curva'){ av.push(ns[k]); k++; }
+    if(k>=ns.length) break;
+    txt+=' '+noteText(ns[k],true); pend.push(...av); j=k;
+  }
+  if(pend.length) txt+=', '+pend.map(n=>noteText(n,true)).join(', ');
+  return {txt, j};
+}
 function autoTail(n, spoken){
   if(n.kind!=='curva' || hasTail(n.custom)) return '';
   if(n.link) return ' '+(n.linkWord||'y');
@@ -947,9 +960,7 @@ function onReadPos(lat,lon,spd,acc){
     while(RD.idx<ns.length && ns[RD.idx].sEnd < RD.s-10 && RD.spoken<RD.idx){ RD.idx++; }
     if(RD.idx<ns.length && ns[RD.idx].s-RD.s<=lead && RD.spoken<RD.idx){
       // lee la nota y las enlazadas con «y»
-      let txt=noteText(ns[RD.idx],true), j=RD.idx;
-      const linked=n=> n.custom && hasTail(n.custom) ? hasLinkWord(n.custom) : n.link;
-      while(linked(ns[j]) && ns[j+1]){ j++; txt+=' '+noteText(ns[j],true); }
+      const {txt, j}=chainFrom(ns, RD.idx);
       if(!RD.muted) speak(txt); RD.lastId=ns[RD.idx].id; RD.spoken=j; RD.idx=j+1; renderCtrl();
     }
   }
@@ -1030,9 +1041,7 @@ $('#btnStop').onclick=()=>{ stopReading(); speak('Fin', true); };
 $('#btnNextNote').onclick=()=>{
   const ns=cur?.notes; if(!ns||!ns.length){ toast('Abre primero un tramo'); return; }
   let i=Math.max(RD.spoken+1, 0); if(i>=ns.length){ speak('Meta', true); return; }
-  let txt=noteText(ns[i],true), j=i;
-  const linked=n=> n.custom && hasTail(n.custom) ? hasLinkWord(n.custom) : n.link;
-  while(linked(ns[j]) && ns[j+1]){ j++; txt+=' '+noteText(ns[j],true); }
+  const {txt, j}=chainFrom(ns, i);
   speak(txt, true); RD.lastId=ns[i].id; RD.spoken=j; RD.idx=Math.max(RD.idx,j+1);
   if(RD.mode!=='gps' || RD.paused){ RD.s=Math.max(RD.s, ns[i].s); if(RD.mode==='sim') RD.simS=Math.max(RD.simS||0, ns[i].s); maps.read.pos=AN.pts[Math.min(AN.pts.length-1,Math.round(RD.s/STEP))]; maps.read.draw(); }
   showReader(); renderCtrl();
