@@ -118,7 +118,7 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
 <div class="wrap">
   <header class="top">
     <div class="brand"><i></i>Notas de Tramo</div>
-    <div class="stage-pill" id="stagePill">Sin tramo</div>
+    <div class="stage-pill" id="stagePill" role="button" tabindex="0" title="Ver tramos y cambiar el nombre" style="cursor:pointer">Sin tramo</div>
   </header>
 
   <!-- TRAMOS -->
@@ -561,6 +561,7 @@ function setCurrent(id){
   renderStageList(); renderNotes(); resetReader();
   maps.notas.fit(); maps.read.fit();
 }
+$('#stagePill').onclick=()=>{ go('tramos'); setTimeout(()=>{ const b=[...$$('#stageList .stageitem.act button')].find(x=>x.textContent==='Nombre'); if(b) b.click(); },50); };
 function renderStageList(){
   const box=$('#stageList'); box.innerHTML='';
   if(!stages.length){ box.innerHTML='<p class="muted small">No hay tramos guardados todavía. Importa un KML o graba uno.</p>'; return; }
@@ -572,7 +573,14 @@ function renderStageList(){
     const open=document.createElement('button'); open.textContent='Abrir'; open.onclick=()=>{ setCurrent(s.id); go('notas'); };
     const del=document.createElement('button'); del.className='danger'; del.textContent='Borrar';
     del.onclick=()=>{ if(del.dataset.armed){ stages=stages.filter(x=>x.id!==s.id); if(curId===s.id) curId=stages[0]?.id||null; saveStages(); setCurrent(curId); } else { del.dataset.armed=1; del.textContent='¿Seguro?'; setTimeout(()=>{del.textContent='Borrar'; delete del.dataset.armed;},3000); } };
-    el.append(open, del); box.append(el);
+    const ren=document.createElement('button'); ren.textContent='Nombre';
+    ren.onclick=()=>{ // cambiar el nombre en el sitio
+      const nm=el.querySelector('.nm'); const inp=document.createElement('input'); inp.value=s.name; inp.style.width='100%'; inp.setAttribute('aria-label','Nombre del tramo');
+      nm.replaceWith(inp); inp.focus(); inp.select(); ren.textContent='Guardar'; ren.classList.add('primary');
+      const save=()=>{ const v=inp.value.trim(); if(v) s.name=v; saveStages(); renderStageList(); if(s.id===curId && cur && AN) $('#stagePill').textContent=`${cur.name} · ${fmtKm(AN.length)} km`; };
+      ren.onclick=save; inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); save(); } if(e.key==='Escape') renderStageList(); });
+    };
+    el.append(open, ren, del); box.append(el);
   }
 }
 
