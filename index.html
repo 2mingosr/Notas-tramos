@@ -59,6 +59,8 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
 .kbbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:6px}
 .kbin{font:700 22px var(--display);letter-spacing:.02em}
 .kbint{min-height:1.2em}
+#bigNoteOv{box-sizing:border-box;position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);width:min(92vw,560px);z-index:50;pointer-events:none;background:var(--card,#fff);border:3px solid var(--accent);border-radius:18px;padding:14px 18px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.35)}#bigNoteOv .lbl{display:block;font-size:13px;letter-spacing:.12em;text-transform:uppercase;opacity:.7}#bigNoteOv .t{font:800 clamp(40px,13vw,72px)/1.05 var(--display);word-break:break-word}#bigNoteOv.done{border-color:var(--ok,#1e8e3e)}#bigNoteOv.done .t{color:var(--ok,#1e8e3e)}
+.kbbig{border:2px solid var(--line,#ccc);border-radius:14px;padding:10px 14px;background:var(--card,#fff);text-align:center;margin-bottom:8px}.kbbig .lbl{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;opacity:.7}.kbbig .t{font:800 44px/1.1 var(--display);min-height:1.1em;word-break:break-word}.kbbig.live{border-color:var(--accent)}.kbbig.done .t{color:var(--ok,#1e8e3e)}
 .vocab{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center}.vocab input{min-width:0}.wrow{display:grid;grid-template-columns:1fr auto;gap:6px}.wrow textarea{grid-column:1/-1;min-height:44px;font:inherit}.kbx{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.kbx button{flex:1 1 22%;min-height:44px}.rdmean{font-size:13px}
 .kb{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
 .kb button{min-height:44px;padding:4px 2px;font-size:14px;line-height:1.1;text-align:center}
@@ -199,6 +201,7 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
     </div>
     <div class="row voicebar">
       <button id="btnMute">Silenciar voz (sin parar)</button>
+      <button id="btnTestVoice2" style="flex:0 0 auto">Probar voz</button>
     </div>
     <div class="row voicebar">
       <button id="leadMinus">Cantar más tarde</button><span class="tag" id="leadVal"></span><button id="leadPlus">Cantar antes</button>
@@ -801,13 +804,44 @@ function loadVoices(){
   sel.value=O.voice && voices.some(v=>v.name===O.voice) ? O.voice : voices[0].name;
 }
 if('speechSynthesis' in window){ loadVoices(); speechSynthesis.onvoiceschanged=loadVoices; }
+let voiceErrAt=0;
+function voiceError(code){
+  if(Date.now()-voiceErrAt<15000) return; voiceErrAt=Date.now();
+  const why = /busy|audio/.test(code||'') ? 'El sonido lo tiene ocupado otra cosa (una llamada en curso, otra app de navegación o de música).'
+            : /not-allowed/.test(code||'') ? 'El navegador no deja hablar hasta que pulses un botón de la app.'
+            : /voice|language|synthesis-unavailable/.test(code||'') ? 'No hay voz en español instalada: Ajustes de Android → Texto a voz → Google → Instalar datos de voz → Español (España).'
+            : 'El móvil no ha dejado hablar a la app.';
+  toast('Sin voz: '+why+` (${code||'error'})`, 9000);
+}
 function speak(text, interrupt=false){
-  if(!('speechSynthesis' in window)) return;
-  if(interrupt) speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(text); u.lang='es-ES'; u.rate=O.rate;
+  if(!('speechSynthesis' in window)){ voiceError('synthesis-unavailable'); return; }
+  const go=(plain)=>{
+    try{ speechSynthesis.resume(); }catch(_){}
+    const u=new SpeechSynthesisUtterance(text); u.lang='es-ES'; u.rate=O.rate; u.volume=1;
+    const v=voices.find(v=>v.name===O.voice)||voices[0]; if(v && !plain) u.voice=v;
+    u.onend=()=>{ speakingUntil=Date.now()+500; };
+    // si falla con la voz elegida (p. ej. voz de internet sin cobertura), se repite con la voz por defecto del móvil
+    u.onerror=e=>{ if(e.error==='interrupted' || e.error==='canceled') return; if(u.voice && !plain){ go(true); return; } voiceError(e.error); };
+    speechSynthesis.speak(u);
+  };
+  // En Chrome para Android, hablar justo después de cancelar a veces se pierde: se deja un respiro
+  if(interrupt && (speechSynthesis.speaking || speechSynthesis.pending)){ speechSynthesis.cancel(); setTimeout(go, 150); }
+  else go();
+}
+// Prueba de voz con diagnóstico
+function testVoice(){
+  if(!('speechSynthesis' in window)){ voiceError('synthesis-unavailable'); return; }
+  const all=speechSynthesis.getVoices();
+  if(all.length && !all.some(v=>/^es/i.test(v.lang))) toast('Este móvil no tiene voz en español instalada. Ajustes de Android → Texto a voz → Google → Instalar datos de voz → Español (España).', 9000);
+  if(RD.muted) setMute(false);
+  let started=false; const t0=Date.now();
+  const u=new SpeechSynthesisUtterance('Prueba de voz. Derecha cuatro, cien.'); u.lang='es-ES'; u.rate=O.rate;
   const v=voices.find(v=>v.name===O.voice)||voices[0]; if(v) u.voice=v;
-  u.onend=()=>{ speakingUntil=Date.now()+500; };
-  speechSynthesis.speak(u);
+  u.onstart=()=>{ started=true; };
+  u.onerror=e=>voiceError(e.error);
+  try{ speechSynthesis.cancel(); speechSynthesis.resume(); }catch(_){}
+  setTimeout(()=>speechSynthesis.speak(u), 150);
+  setTimeout(()=>{ if(!started) toast('La voz no ha empezado. Mira que el volumen multimedia esté subido y que no haya una llamada en curso: durante una llamada Android no deja hablar a la app.', 9000); }, 3000);
 }
 
 /* ================= wake lock ================= */
@@ -1015,6 +1049,7 @@ function setMute(m){
   const n=ns[RD.idx]; if(n){ const d=Math.max(0,Math.round((n.s-RD.s)/10)*10); speak((d>20?`A ${d}, `:'')+noteText(n,true), true); RD.lastId=n.id; RD.spoken=RD.idx; RD.idx++; renderCtrl(); }
 }
 $('#btnMute').onclick=()=>setMute(!RD.muted);
+$('#btnTestVoice2').onclick=()=>testVoice();
 function showVoiceVals(){ $('#leadVal').textContent=`${String(O.leadS).replace('.',',')} s`; $('#rateVal').textContent=`×${O.rate.toFixed(1).replace('.',',')}`; }
 function adjOpt(k,d,min,max){ O[k]=Math.round(Math.min(max,Math.max(min,O[k]+d))*10)/10; saveOpts(); showVoiceVals(); const el=$('#o_'+k); if(el) el.value=String(O[k]); }
 $('#leadMinus').onclick=()=>{ adjOpt('leadS',-0.5,1,10); toast(`Cantará ${String(O.leadS).replace('.',',')} s antes de la curva`); };
@@ -1049,7 +1084,7 @@ function renderOpts(){
   }
   $('#o_voice').onchange=()=>{ O.voice=$('#o_voice').value; saveOpts(); };
 }
-$('#btnTestVoice').onclick=()=>speak(O.order==='gd'?'ronda cuatro derecha sigue cinco izquierda, cien, dos y medio izquierda':'ronda derecha cuatro sigue izquierda cinco, cien, izquierda dos y medio', true);
+$('#btnTestVoice').onclick=()=>testVoice(); const _oldTest=()=>speak(O.order==='gd'?'ronda cuatro derecha sigue cinco izquierda, cien, dos y medio izquierda':'ronda derecha cuatro sigue izquierda cinco, cien, izquierda dos y medio', true);
 $('#btnResetOpts').onclick=()=>{ O=JSON.parse(JSON.stringify(DEF)); saveOpts(); renderOpts(); renderNotes(); toast('Ajustes restablecidos'); };
 function renderLegend(){ $('#legend').innerHTML=[1,2,3,4,5,6].map(g=>`<span><i style="background:var(--g${g})"></i>${g}</span>`).join('')+`<span><i style="background:var(--gH)"></i>${cap(vw('horquilla'))}</span><span><i style="background:var(--gA)"></i>Aviso</span>`; }
 
@@ -1156,8 +1191,21 @@ function makeDictation(btn, onInterim, onFinal){
 /* ---- teclado de notas ---- */
 const KBS=[]; function relabelKeyboards(){ KBS.forEach(f=>f()); }
 function makeKeyboard(root, onEnter){
-  root.innerHTML=`<div class="kbbar"><button type="button" class="mic">Dictar</button><input class="kbin" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Nota…" aria-label="Nota"><button type="button" class="bk" aria-label="Borrar último">⌫</button><button type="button" class="primary ok">OK</button></div><div class="kbint small muted"></div><div class="kb"></div>`;
+  root.innerHTML=`<div class="kbbig" aria-live="polite"><span class="lbl">Nota</span><div class="t">—</div></div><div class="kbbar"><button type="button" class="mic">Dictar</button><input class="kbin" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Nota…" aria-label="Nota"><button type="button" class="bk" aria-label="Borrar último">⌫</button><button type="button" class="primary ok">OK</button></div><div class="kbint small muted"></div><div class="kb"></div>`;
   const inp=$('.kbin',root), grid=$('.kb',root), st={ t0:null, handler:onEnter };
+  // pantalla grande con lo que estás diciendo o escribiendo
+  const bigBox=$('.kbbig',root), bigT=$('.kbbig .t',root), bigL=$('.kbbig .lbl',root); let bigTimer=null;
+  function big(text, mode, showOv){ clearTimeout(bigTimer); bigBox.classList.toggle('live',mode==='live'); bigBox.classList.toggle('done',mode==='done');
+    bigL.textContent= mode==='live'?'Oyendo / escribiendo' : mode==='done'?'Nota apuntada ✓':'Nota'; bigT.textContent=text||'—';
+    if(mode==='done') bigTimer=setTimeout(()=>big('',''), 4000);
+    // además, en el centro de la pantalla y bien grande (sin tapar los botones: se puede seguir pulsando a través)
+    let ov=$('#bigNoteOv'); if(!ov){ ov=document.createElement('div'); ov.id='bigNoteOv'; ov.innerHTML='<span class="lbl"></span><div class="t"></div>'; document.body.append(ov); }
+    clearTimeout(ov._t);
+    if(!mode || !text || !showOv){ ov.hidden=true; return; }
+    ov.hidden=false; ov.classList.toggle('done',mode==='done'); $('.lbl',ov).textContent=mode==='done'?'Apuntada ✓':'Oyendo…'; $('.t',ov).textContent=text;
+    ov._t=setTimeout(()=>ov.hidden=true, mode==='done'?1800:6000); }
+  const pretty=t=>{ try{ return vocabOut(normalizeNote(t)); }catch(_){ return t; } };
+  inp.addEventListener('input',()=>big(inp.value? pretty(inp.value):'', inp.value?'live':''));
   const L=['cierra','abre','ronda','larga','corta','no cortar','½'], M=['50','80','100','150','200','300','y'], W=['rasante','salto','bache','cuidado','piso roto','a','sigue'];
   const cells=[];
   for(let r=0;r<7;r++){
@@ -1176,15 +1224,15 @@ function makeKeyboard(root, onEnter){
   const touch=()=>{ if(!inp.value.trim()) st.t0=Date.now(); };
   function press(t){
     if(t==='½'){ const v=inp.value.trim(); if(/[DI][1-5]$/.test(v)) inp.value=v+' 1/2'; return; }
-    touch(); inp.value=(inp.value.trim()+' '+t).trim();
+    touch(); inp.value=(inp.value.trim()+' '+t).trim(); big(pretty(inp.value),'live');
   }
-  function commit(){ const v=normalizeNote(inp.value); if(!v) return; const t=st.t0||Date.now(); inp.value=''; st.t0=null; st.handler(v,t); }
+  function commit(){ const v=normalizeNote(inp.value); if(!v) return; const t=st.t0||Date.now(); inp.value=''; st.t0=null; big(vocabOut(v),'done'); st.handler(v,t); }
   inp.addEventListener('beforeinput',touch);
   inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); commit(); } });
   $('.ok',root).onclick=commit;
   $('.bk',root).onclick=()=>{ let v=inp.value.trim(); const multi=[...VOCAB_BASE.map(vw),...(O.words||[]).map(w=>w.w)].filter(w=>w&&w.includes(' ')).find(w=>v.toLowerCase().endsWith(' '+w.toLowerCase())||v.toLowerCase()===w.toLowerCase()); if(multi){ inp.value=v.slice(0,v.length-multi.length).trim(); if(!inp.value) st.t0=null; return; } const tk=v.split(/\s+/); if(tk[tk.length-1]==='1/2') tk.pop(); else if(tk.length>1 && /^(cortar|roto)$/.test(tk[tk.length-1])) tk.splice(-2); else tk.pop(); inp.value=tk.join(' '); if(!inp.value) st.t0=null; };
-  const dict=makeDictation($('.mic',root), t=>{ $('.kbint',root).textContent=t?`Oyendo: ${t}`:''; }, (t,t0)=>st.handler(t,t0));
-  return { set(v){ inp.value=v; st.t0=Date.now(); }, clear(){ inp.value=''; st.t0=null; }, setHandler(f){ st.handler=f||onEnter; }, stopDictation(){ dict.stop(); } };
+  const dict=makeDictation($('.mic',root), t=>{ $('.kbint',root).textContent=''; if(t) big(pretty(t),'live',true); }, (t,t0)=>{ big(pretty(t),'done',true); st.handler(t,t0); });
+  return { set(v){ inp.value=v; st.t0=Date.now(); big(v,'live'); }, clear(){ inp.value=''; st.t0=null; big('',''); }, setHandler(f){ st.handler=f||onEnter; }, stopDictation(){ dict.stop(); } };
 }
 
 /* ---- teclado al grabar ---- */
