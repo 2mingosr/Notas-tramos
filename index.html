@@ -157,11 +157,16 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
       <p class="small muted">Recorre el tramo con el móvil fijo y la pantalla encendida. Escribe o dicta cada nota al pasar la curva: se coloca 2 s antes y se ajusta a la curva del trazado. Las curvas que no anotes las calcula la app.</p>
       <div class="row"><button class="primary" data-go="grabar">Ir a grabar</button></div>
     </div>
-    <h3>Guardados en este móvil</h3>
+    <h3>Guardados en este aparato</h3>
     <div id="stageList" class="stagelist"></div>
-    <div class="row">
-      <button id="btnImportJson">Importar copia (.json)</button>
-      <input type="file" id="jsonFile" accept=".json,application/json" hidden>
+    <div class="card">
+      <b>Pasar tramos entre el móvil y el ordenador</b>
+      <p class="small muted">Cada aparato guarda sus tramos en su propio navegador. «Enviar todo» hace un archivo con todos los tramos (original, sugerida y definitiva, con notas y recorrido) y tus palabras y ajustes de grados; mándatelo por WhatsApp, correo o Drive y en el otro aparato pulsa «Abrir copia». Los tramos que ya estén se actualizan y los nuevos se añaden; no se borra nada.</p>
+      <div class="row">
+        <button class="primary" id="btnBackup">Enviar todo</button>
+        <button id="btnImportJson">Abrir copia (.json)</button>
+        <input type="file" id="jsonFile" accept=".json,application/json,text/plain,*/*" hidden>
+      </div>
     </div>
   </section>
 
@@ -187,6 +192,7 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
       <button id="btnShare" class="primary">Compartir</button>
       <button id="btnExportJson">Copia .json</button>
       <button id="btnExportTxt">Hoja de notas .txt</button>
+      <button id="btnExportGpx">Recorrido .gpx</button>
     </div>
     <p class="small muted" id="notesSummary"></p>
     <ul class="notes" id="noteList"></ul>
@@ -761,10 +767,38 @@ $('#btnExportKml').onclick=()=>{ if(!cur) return;
   const line=`<Placemark><name>${esc(cur.name)}</name><LineString><coordinates>${cur.track.map(p=>p[1]+','+p[0]+',0').join(' ')}</coordinates></LineString></Placemark>`;
   saveFile(safeName(cur.name)+'_notas.kml', `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${esc(cur.name)} notas</name>\n${line}\n${pm}\n</Document></kml>`, 'application/vnd.google-earth.kml+xml');
 };
+$('#btnExportGpx').onclick=()=>{ if(!cur) return;
+  const esc=s=>String(s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+  const wpt=cur.notes.map(n=>`<wpt lat="${n.lat}" lon="${n.lon}"><name>${esc(noteText(n))}</name></wpt>`).join('\n');
+  saveFile(safeName(cur.name)+'.gpx', `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Notas de tramo" xmlns="http://www.topografix.com/GPX/1/1">\n${wpt}\n<trk><name>${esc(cur.name)}</name><trkseg>${cur.track.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}"/>`).join('')}</trkseg></trk>\n</gpx>`, 'application/gpx+xml');
+};
+/* Copia de todo: tramos + palabras y grados (la voz y la velocidad son de cada aparato) */
+const SYNC_OPTS=['gradeR','hairR','vocab','words','defs','halfFmt','halfTol','order','link','linkA','sigueG','dists','maxDist','longAng','roadW','laneOff'];
+$('#btnBackup').onclick=async()=>{
+  const data={ app:'notas-tramo', v:1, date:new Date().toISOString(), stages, opts:Object.fromEntries(SYNC_OPTS.map(k=>[k,O[k]])) };
+  const d=new Date(), fn=`notas-tramo_${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}.json`;
+  const text=JSON.stringify(data);
+  try{ const file=new File([text], fn, {type:'application/json'});
+    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:'Notas de tramo: copia', text:`Copia de ${stages.length} tramos. En el otro aparato: Tramos → «Abrir copia».`}); return; } }
+  catch(e){ if(e && e.name==='AbortError') return; }
+  saveFile(fn, text, 'application/json'); toast('Copia guardada en Descargas', 3000);
+};
+function importData(data){
+  if(data && data.app==='notas-tramo' && Array.isArray(data.stages)){
+    let add=0, upd=0;
+    for(const st of data.stages){ if(!st||!st.track||!st.notes) continue; if(st.example && stages.some(x=>x.example && x.name===st.name && x.id!==st.id)) continue;
+      const i=stages.findIndex(x=>x.id===st.id); if(i>=0){ stages[i]=st; upd++; } else { stages.push(st); add++; } }
+    if(data.opts){ for(const k of SYNC_OPTS) if(data.opts[k]!==undefined) O[k]=data.opts[k]; O.defs=Object.assign({}, JSON.parse(JSON.stringify(DEF.defs)), O.defs||{}); saveOpts(); renderOpts(); vocabChanged(); }
+    saveStages(); renderStageList(); if(cur) setCurrent(stages.find(x=>x.id===cur.id)?cur.id:(stages[0]&&stages[0].id));
+    toast(`Copia abierta: ${add} tramos nuevos, ${upd} actualizados, y tus palabras y grados`, 4500); return true;
+  }
+  if(data && data.track && data.notes){ if(!data.id || stages.some(x=>x.id===data.id)) data.id=uid(); stages.unshift(data); saveStages(); setCurrent(data.id); go('notas'); toast('Tramo importado'); return true; }
+  return false;
+}
 $('#btnImportJson').onclick=()=>$('#jsonFile').click();
 $('#jsonFile').addEventListener('change', async ev=>{
   const f=ev.target.files[0]; if(!f) return;
-  try{ const st=JSON.parse(await f.text()); if(!st.track||!st.notes) throw 0; st.id=uid(); stages.unshift(st); saveStages(); setCurrent(st.id); go('notas'); toast('Tramo importado'); }
+  try{ if(!importData(JSON.parse(await f.text()))) throw 0; }
   catch(e){ toast('El archivo no es una copia de esta app'); }
   ev.target.value='';
 });
