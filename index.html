@@ -617,7 +617,7 @@ function renderStageList(){
   for(const s of stages){
     const el=document.createElement('div'); el.className='stageitem'+(s.id===curId?' act':'');
     const curvas=s.notes.filter(n=>n.kind==='curva').length;
-    el.innerHTML=`<div class="grow"><div class="nm"></div><div class="small muted">${s.source==='gps'?'Grabado con GPS':s.source==='sugerida'?'Trazada sugerida':'Importado de My Maps'}${s.example?' · ejemplo':''} · ${curvas} curvas</div></div>`;
+    el.innerHTML=`<div class="grow"><div class="nm"></div><div class="small muted">${s.source==='gps'?'Grabado con GPS':s.source==='sugerida'?'Trazada sugerida':s.source==='definitiva'?'Definitiva (tus notas + sugeridas aceptadas)':'Importado de My Maps'}${s.example?' · ejemplo':''} · ${curvas} curvas</div></div>`;
     el.querySelector('.nm').textContent=s.name;
     const open=document.createElement('button'); open.textContent='Abrir'; open.onclick=()=>{ setCurrent(s.id); go('notas'); };
     const del=document.createElement('button'); del.className='danger'; del.textContent='Borrar';
@@ -757,6 +757,10 @@ function renderNotes(){
     li.innerHTML=`<span class="km">${fmtKm(n.s)}${n.ok?' ✓':''}${n.src==='manual'?'<small>tuya</small>':''}</span><span class="txt"></span><span class="badge" style="background:${gradeColor(n)}">${b}</span>`;
     li.querySelector('.txt').textContent=noteText(n)+(n.sung?`   (cantaste: ${n.sung})`:'');
     li.onclick=e=>{ if(e.target.closest('.editor')) return; selNote = selNote===n.id?null:n.id; renderNotes(); maps.notas.focus(n); };
+    if(cur.source==='sugerida' && n.kind==='curva'){
+      const add=document.createElement('button'); add.type='button'; add.className=n.added?'':'primary'; add.textContent=n.added?'Añadida ✓':'Añadir';
+      add.onclick=e=>{ e.stopPropagation(); addToFinal(n); }; li.append(add);
+    }
     if(n.id===selNote) li.append(editorFor(n));
     ul.append(li);
   });
@@ -859,6 +863,22 @@ $('#btnRacingGo').onclick=()=>{
     toast('Trazada sugerida creada como tramo aparte. En el mapa, la discontinua es la que grabaste.', 5000);
   }catch(err){ toast(err.message, 5000); }
 };
+/* Versión definitiva: parte de tu tramo original (tus notas, tu recorrido) y recibe las notas sugeridas que aceptes.
+   Si en ese sitio ya tenías una nota de la misma mano, la sugerida la sustituye; si no, se añade. */
+function addToFinal(sn){
+  const sug=cur, orig=stages.find(x=>x.id===sug.parent); if(!orig){ toast('No encuentro el tramo original'); return; }
+  let fin=stages.find(x=>x.source==='definitiva' && x.parent===orig.id);
+  if(!fin){ fin=JSON.parse(JSON.stringify(orig)); Object.assign(fin,{ id:uid(), name:orig.name.replace(/ · (trazada sugerida|definitiva)$/,'')+' · definitiva', source:'definitiva', parent:orig.id, created:Date.now(), ghost:null });
+    const i=stages.indexOf(orig); stages.splice(Math.max(0,i),0,fin); }
+  const aO=analyze(fin.track), aS=analyze(sug.track), s=sn.s*aO.length/Math.max(1,aS.length);
+  const text=noteText(Object.assign({},sn,{link:false,dist:null}));   // sin enlace/distancia: se miden en tu recorrido
+  const same=fin.notes.filter(x=>x.kind==='curva'&&x.dir===sn.dir).sort((a,b)=>Math.abs(a.s-s)-Math.abs(b.s-s))[0];
+  if(same && Math.abs(same.s-s)<40){ same.custom=text; same.src='manual'; applyParsed(same); same.fromSug=true; same.ok=false; }
+  else { const n=makeManual(text); n.fromSug=true; const len=(sn.sEnd-sn.s)*aO.length/Math.max(1,aS.length); setPosOn(aO,n,s); n.sEnd=n.s+len; fin.notes.push(n); }
+  fin.notes.sort((a,b)=>a.s-b.s); linkDistances(fin.notes);
+  sn.added=true; saveStages(); renderNotes(); renderStageList();
+  toast(`Añadida a «${fin.name}»`, 1800);
+}
 function setPosOn(an, n, s){ n.s=Math.max(0,Math.min(an.length,s)); n.sEnd=n.s; const i=Math.min(an.ll.length-1,Math.round(n.s/STEP)); n.lat=an.ll[i][0]; n.lon=an.ll[i][1]; }
 $('#btnRecalc').onclick=e=>{
   const b=e.currentTarget; if(!cur) return;
