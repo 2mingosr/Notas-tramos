@@ -53,6 +53,11 @@ nav.bottom{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border
 nav.bottom button{border:0;border-radius:0;background:transparent;flex-direction:column;gap:2px;font:600 12px var(--body);color:var(--muted);height:var(--nav-h);padding:6px 2px}
 nav.bottom button svg{width:22px;height:22px}
 nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 var(--accent)}
+.vidwrap{position:relative;background:#000;border-radius:10px;overflow:hidden}
+.vidwrap video{display:block;width:100%;max-height:70vh}
+.vidov{position:absolute;left:0;right:0;top:0;padding:8px 12px;background:linear-gradient(#000c,#0000);color:#fff;pointer-events:none}
+.vidov .big{font-family:var(--display);font-weight:800;font-size:clamp(28px,7vw,56px);line-height:1;text-transform:uppercase;text-shadow:0 2px 6px #000}
+.vidov .sm{font-size:clamp(16px,3.5vw,26px);opacity:.85;font-weight:700;text-transform:uppercase}
 .mapbox{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:10px;overflow:hidden;touch-action:none}
 .mapbox canvas{display:block;width:100%;height:280px}
 #mapRec canvas{height:150px}
@@ -220,6 +225,8 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
     <div id="recKb"></div>
     <ul class="notes" id="recList"></ul>
     <label class="chk"><input type="checkbox" id="recSpeak"> Leer en voz alta las curvas que se van detectando</label>
+    <label class="chk"><input type="checkbox" id="recCam"> Grabar también vídeo con la cámara del móvil (sale sincronizado con las notas)</label>
+    <video id="camPrev" muted playsinline hidden style="width:100%;max-height:30vh;border-radius:10px;background:#000"></video>
   </section>
 
   <!-- LEER -->
@@ -259,13 +266,27 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
     </div>
     <div class="row">
       <button class="big primary" id="btnRead">Empezar con GPS</button>
-      <button class="big" id="btnSim">Simular</button>
+      <button class="big" id="btnSim">Escuchar en casa (sin GPS)</button>
       <button class="big danger" id="btnStop" hidden>Terminar</button>
     </div>
+    <div class="row" id="seekRow"><button id="seekBack">◀ 200 m</button><button id="seekBack2">◀ 50 m</button><button id="seekFwd2">50 m ▶</button><button id="seekFwd">200 m ▶</button></div>
     <div class="mapbox" id="mapRead"><canvas></canvas></div>
+    <p class="small muted" style="margin:0">«Escuchar en casa» recorre el tramo sin GPS y canta las notas como si fueras en el coche. Toca el mapa para empezar o saltar a ese punto.</p>
     <div class="row">
-      <label class="f">Velocidad máx. simulación<select id="simVmax"><option value="60">60 km/h</option><option value="90">90 km/h</option><option value="120" selected>120 km/h</option><option value="150">150 km/h</option></select></label>
-      <label class="f">Aceleración<select id="simMul"><option value="1">×1 real</option><option value="2">×2</option><option value="4">×4</option></select></label>
+      <label class="f">Ritmo al escuchar en casa<select id="simVmax"><option value="rec">Como lo grabaste</option><option value="60">Hasta 60 km/h</option><option value="90">Hasta 90 km/h</option><option value="120" selected>Hasta 120 km/h</option><option value="150">Hasta 150 km/h</option></select></label>
+      <label class="f">Más rápido<select id="simMul"><option value="0.5">×0,5</option><option value="1" selected>×1 real</option><option value="2">×2</option><option value="4">×4</option></select></label>
+    </div>
+    <div class="card" id="vidCard">
+      <b>Ver con vídeo (GoPro o móvil)</b>
+      <p class="small muted">Elige el vídeo de este tramo. Si lo grabaste con la cámara desde esta app, ya va sincronizado. Si no, ponlo en el momento exacto de la salida y pulsa «Aquí es la salida»; para afinar más, en la meta pulsa «Aquí es la meta». Las notas salen encima del vídeo y se cantan a su tiempo.</p>
+      <input type="file" id="vidFile" accept="video/*">
+      <div class="vidwrap" id="vidWrap" hidden><video id="vid" controls playsinline></video><div class="vidov"><div class="big" id="vidNow"></div><div class="sm" id="vidNext"></div></div></div>
+      <div class="row" id="vidCtl" hidden>
+        <button id="vidStart">Aquí es la salida</button><button id="vidEnd">Aquí es la meta</button>
+        <button id="vidMinus">Notas −0,5 s</button><button id="vidPlus">Notas +0,5 s</button>
+      </div>
+      <label class="chk" id="vidSayL" hidden><input type="checkbox" id="vidSay" checked> Cantar las notas con el vídeo</label>
+      <p class="small muted" id="vidInfo"></p>
     </div>
   </section>
 
@@ -629,6 +650,11 @@ function saveStages(){ if(!store.set('pn_stages', stages)) toast('No se ha podid
 function decimate(ll, minD=3){ const o=[ll[0]]; for(const p of ll){ if(haversine(o[o.length-1],p)>=minD) o.push(p); } return o; }
 function newStage(name, latlon, source, avisos=[]){
   const st={ id:uid(), name, source, created:Date.now(), track:decimate(latlon).map(p=>[+p[0].toFixed(6),+p[1].toFixed(6)]), notes:[], example:false };
+  if(latlon.length>2 && latlon.every(p=>p.length>2 && isFinite(p[2]))){
+    const t0=latlon[0][2], ts=[[0,0]]; let cum=0, last=0;
+    for(let i=1;i<latlon.length;i++){ cum+=haversine(latlon[i-1],latlon[i]); if(cum-last>=10 || i===latlon.length-1){ last=cum; ts.push([Math.round(cum), Math.round((latlon[i][2]-t0)/10)/100]); } }
+    if(ts[ts.length-1][1]>0){ st.ts=ts; st.t0=t0; }
+  }
   const an=analyze(st.track);
   st.notes=buildNotes(an, O, avisos);
   stages.unshift(st); curId=st.id; saveStages(); setCurrent(st.id);
@@ -691,7 +717,7 @@ function parseKml(text){
   if(doc.documentElement.localName==='gpx'){
     const g=[]; const nm=el=>[...el.children].find(c=>c.localName==='name')?.textContent.trim();
     for(const [tag,pt] of [['trk','trkpt'],['rte','rtept']]) for(const el of doc.getElementsByTagNameNS('*',tag)){
-      const pts=[...el.getElementsByTagNameNS('*',pt)].map(p=>[+p.getAttribute('lat'),+p.getAttribute('lon')]).filter(a=>isFinite(a[0])&&isFinite(a[1]));
+      const pts=[...el.getElementsByTagNameNS('*',pt)].map(p=>{ const tm=[...p.children].find(c=>c.localName==='time'); const a=[+p.getAttribute('lat'),+p.getAttribute('lon')]; const t=tm?Date.parse(tm.textContent.trim()):NaN; if(isFinite(t)) a.push(t); return a; }).filter(a=>isFinite(a[0])&&isFinite(a[1]));
       if(pts.length>=2) g.push({name:nm(el)||(tag==='trk'?'Track':'Ruta'), pts});
     }
     const md=doc.getElementsByTagNameNS('*','metadata')[0]; return {docName: md && nm(md), lines:g};
@@ -746,7 +772,7 @@ async function saveFile(filename, text, mime){
   catch(e){ if(e && e.code==='declined') return; }
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:mime})); a.download=filename; document.body.append(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},1000);
 }
-const safeName = s => s.replace(/[^\w\-áéíóúñü ]+/gi,'').trim().replace(/\s+/g,'_')||'tramo';
+const safeName = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_')||'tramo';
 $('#btnShare').onclick=async()=>{
   if(!cur) return;
   const fn=safeName(cur.name)+'.json', blob=new Blob([JSON.stringify(cur)],{type:'application/json'});
@@ -995,12 +1021,13 @@ function makeMap(boxSel, getData){
   };
   // arrastrar y pellizcar
   const ptrs=new Map(); let last=null;
-  cv.addEventListener('pointerdown',e=>{ cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,[e.clientX,e.clientY]); m.follow=false; });
+  let tap=null; cv.addEventListener('pointerdown',e=>{ cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,[e.clientX,e.clientY]); tap= ptrs.size===1 ? [e.clientX,e.clientY,Date.now()] : null; });
   cv.addEventListener('pointermove',e=>{ if(!ptrs.has(e.pointerId)) return; const p=ptrs.get(e.pointerId); const np=[e.clientX,e.clientY];
     if(ptrs.size===1){ m.cx-=(np[0]-p[0])/m.sc; m.cy+=(np[1]-p[1])/m.sc; }
     else { const o=[...ptrs.entries()].find(([k])=>k!==e.pointerId)[1]; const d0=Math.hypot(p[0]-o[0],p[1]-o[1]), d1=Math.hypot(np[0]-o[0],np[1]-o[1]); if(d0>0) m.sc*=d1/d0; }
+    if(tap && Math.hypot(np[0]-tap[0],np[1]-tap[1])>8){ tap=null; m.follow=false; }
     ptrs.set(e.pointerId,np); m.draw(); });
-  const up=e=>ptrs.delete(e.pointerId); cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
+  const up=e=>{ ptrs.delete(e.pointerId); if(e.type==='pointerup' && tap && Date.now()-tap[2]<500 && m.onTap){ const r=cv.getBoundingClientRect(); m.onTap(m.cx+(e.clientX-r.left-m.w/2)/m.sc, m.cy-(e.clientY-r.top-m.h/2)/m.sc); } tap=null; }; cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
   cv.addEventListener('wheel',e=>{ e.preventDefault(); m.sc*=e.deltaY<0?1.2:1/1.2; m.draw(); },{passive:false});
   $$('[data-z]',box).forEach(b=>b.onclick=()=>{ const z=+b.dataset.z; if(!z) m.fit(); else { m.sc*=z; m.draw(); } });
   return m;
@@ -1011,6 +1038,7 @@ const maps={
   read:  makeMap('#mapRead',  ()=>({ pts:AN?.pts, notes:cur?.notes, P:AN?.P, ghost:AN?.ghost, empty:'Sin tramo abierto' })),
 };
 window.addEventListener('resize',()=>{ Object.values(maps).forEach(m=>m.draw()); });
+maps.read.onTap=(x,y)=>pickOnRead(x,y);
 // columnas para el móvil en horizontal (no cambian nada en vertical)
 (function makeCols(){
   const wrap=(sec, leftSel, rightSel, row)=>{
@@ -1103,7 +1131,7 @@ $('#btnRec').onclick=()=>{
   Object.assign(REC,{ on:true, ll:[], xy:[], t:[], cum:[], notes:[], P:null, dist:0, marks:[], lastSpoken:0, mark:null }); renderRecList();
   $('#gpsWarn').innerHTML='<div class="warn">Buscando señal GPS…</div>';
   $('#btnRec').disabled=true; $('#btnRecStop').disabled=false; $$('[data-mark]').forEach(b=>b.disabled=false);
-  keepAwake(true);
+  keepAwake(true); if($('#recCam').checked) camStart();
   REC.watch=watchPos(onRecPos, e=>{ $('#gpsWarn').innerHTML=`<div class="warn err"></div>`; $('#gpsWarn .warn').textContent=gpsErrorText(e); if(e.code===1) stopRec(false); }, 40);
 };
 function onRecPos(p){
@@ -1124,12 +1152,13 @@ function onRecPos(p){
 }
 function stopRec(save=true){
   if(REC.watch) REC.watch();
-  REC.watch=null; REC.on=false; keepAwake(false);
+  REC.watch=null; REC.on=false; keepAwake(false); if(!save) camStop(null);
   $('#btnRec').disabled=false; $('#btnRecStop').disabled=true; $$('[data-mark]').forEach(b=>b.disabled=true);
   if(!save) return;
   if(REC.ll.length<20 || REC.dist<200){ toast('Recorrido demasiado corto para generar notas'); return; }
   const d=new Date(); const name=`Grabado ${d.toLocaleDateString('es-ES')} ${d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}`;
-  newStage(name, REC.ll, 'gps');
+  const stN=newStage(name, REC.ll.map((p,i)=>[p[0],p[1],REC.t[i]]), 'gps');
+  camStop(stN);
   const k=finishManual(); saveStages(); renderNotes(); renderStageList(); go('notas');
   toast(k ? `Tramo grabado con ${k} notas tuyas` : 'Tramo grabado y notas calculadas');
 }
@@ -1139,7 +1168,7 @@ $('#btnRecStop').onclick=()=>stopRec(true);
 const RD={ paused:false, simS:0, mode:null, watch:null, s:0, idx:0, sim:null, lastFix:null, spd:0, spoken:-1, hist:[], lastId:null, muted:false };
 function resetReader(){
   stopReading();
-  RD.s=0; RD.idx=0; RD.spoken=-1; maps.read.pos=null;
+  RD.s=0; RD.idx=0; RD.spoken=-1; RD.pick=0; maps.read.pos=null; if(typeof VID!=='undefined'){ VID.lastS=null; const v=$('#vid'); if(v && !v.paused) v.pause(); }
   showReader();
 }
 function showReader(){
@@ -1194,24 +1223,28 @@ function onReadPos(lat,lon,spd,acc){
   if(!onRoute && RD.s<20){ const d=Math.hypot(x-AN.pts[0][0], y-AN.pts[0][1]); $('#rdDist').textContent=`${Math.round(d)} m hasta la salida`; }
   maps.read.follow=true; if(maps.read.sc<0.8) maps.read.sc=1.5; maps.read.draw();
 }
+function pickOnRead(x,y){ if(!cur || RD.mode==='gps') return; const r=locate(x,y,true); if(r.off>80) return;
+  if(RD.mode==='video'){ vidSeekS(r.s); return; }
+  if(RD.mode==='sim'){ seekTo(r.s); return; }
+  RD.pick=r.s; maps.read.pos=AN.pts[Math.min(AN.pts.length-1,Math.round(r.s/STEP))]; maps.read.draw(); toast(`Empezará en ${fmtKm(r.s)} km. Pulsa «Escuchar en casa».`,1800); }
 function stopReading(){
   if(RD.watch) RD.watch();
   if(RD.sim) clearInterval(RD.sim);
-  RD.watch=null; RD.sim=null; RD.mode=null; RD.lastFix=null; RD.paused=false;
+  RD.watch=null; RD.sim=null; RD.mode=null; RD.lastFix=null; RD.paused=false; if(!$('#vid').paused) $('#vid').pause();
   setRunButtons();
   $('#tagGps').textContent='GPS apagado'; $('#tagGps').className='tag';
   keepAwake(false);
 }
 function prepStart(){ if(!cur){ toast('Abre primero un tramo'); return false; } RD.s=0; RD.idx=0; RD.spoken=-1; RD.lastFix=null; RD.hist=[]; RD.lastId=null; if(RD.muted) setMute(false); renderCtrl(); speak('Salida', true); if(matchMedia('(orientation:landscape) and (max-height:560px)').matches) setTimeout(()=>$('#v-leer .colL')?.scrollIntoView({block:'start',behavior:'smooth'}),50); keepAwake(true); return true; }
 $('#btnRead').onclick=()=>{
-  if(!navigator.geolocation && !useRB()){ toast('Este navegador no tiene GPS'); return; }
+  if(!navigator.geolocation && !useRB()){ toast('Este aparato no tiene GPS. Para oír el tramo usa «Escuchar en casa».', 5000); return; }
   if(!prepStart()) return;
   RD.mode='gps'; setRunButtons(); startGpsWatch();
 };
 function startGpsWatch(){
   $('#tagGps').textContent='Buscando GPS…';
   RD.watch=watchPos(p=>{ if(p.coords.accuracy>40){ $('#tagGps').textContent=`${srcName()} ±${Math.round(p.coords.accuracy)} m (malo)`; return; } $('#tagGps').className='tag on'; onReadPos(p.coords.latitude,p.coords.longitude,p.coords.speed,p.coords.accuracy); },
-    e=>{ $('#tagGps').textContent='GPS sin permiso'; $('#tagGps').className='tag bad'; if(e.code===1){ stopReading(); $('#tagGps').textContent='GPS bloqueado'; $('#tagGps').className='tag bad'; toast(gpsErrorText(e), 9000); } }, 100);
+    e=>{ $('#tagGps').textContent='GPS sin permiso'; $('#tagGps').className='tag bad'; if(e.code===1){ stopReading(); $('#tagGps').textContent='GPS bloqueado'; $('#tagGps').className='tag bad'; toast(gpsErrorText(e)+' Para oírlo sin GPS: «Escuchar en casa».', 9000); } }, 100);
 }
 // simulación: velocidad limitada por adherencia lateral, frenada y aceleración
 function speedProfile(vmax){
@@ -1222,20 +1255,108 @@ function speedProfile(vmax){
   for(let i=0;i<n;i++) v[i]=Math.max(v[i], 2);
   return v;
 }
+/* Línea de tiempo del tramo: [segundos, metros]. Si se grabó con GPS (o el GPX trae horas), la real; si no, la calculada */
+function timeline(rec){
+  if(rec && cur.ts && cur.ts.length>2){ const L=cur.ts[cur.ts.length-1][0]||1, r=AN.length/L; return { T:cur.ts.map(a=>a[1]), S:cur.ts.map(a=>a[0]*r), real:true }; }
+  const vm=$('#simVmax').value==='rec'?120:+$('#simVmax').value, v=speedProfile(vm/3.6), T=[0], S=[0];
+  for(let i=1;i<v.length;i++){ T.push(T[i-1]+STEP/((v[i]+v[i-1])/2)); S.push(i*STEP); }
+  return { T, S, real:false };
+}
+function interp(X,Y,x){ if(x<=X[0]) return Y[0]; const n=X.length; if(x>=X[n-1]) return Y[n-1]; let lo=0,hi=n-1; while(hi-lo>1){ const m=(lo+hi)>>1; if(X[m]<=x) lo=m; else hi=m; } return Y[lo]+(Y[hi]-Y[lo])*(x-X[lo])/Math.max(1e-9,X[hi]-X[lo]); }
+function posAt(s){ const k=Math.max(0,Math.min(AN.length,s))/STEP, a=Math.min(AN.pts.length-1,Math.floor(k)), t=k-a, p0=AN.pts[a], p1=AN.pts[Math.min(a+1,AN.pts.length-1)]; return AN.P.inv(p0[0]+(p1[0]-p0[0])*t, p0[1]+(p1[1]-p0[1])*t); }
+// Saltar a un punto del tramo: lo ya pasado no se canta; la siguiente nota sí
+function seekTo(s){
+  s=Math.max(0,Math.min(AN.length-1,s)); const ns=cur.notes;
+  RD.s=s; RD.simS=s; let i=ns.findIndex(n=>n.s>=s-5); if(i<0) i=ns.length; RD.idx=i; RD.spoken=i-1; RD.hist=[]; RD.lastFix=RD.lastFix||1;
+  if('speechSynthesis' in window) speechSynthesis.cancel();
+  const [lat,lon]=posAt(s); maps.read.pos=AN.P.fwd(lat,lon); showReader(); maps.read.draw();
+  if(RD.mode==='sim' && RD.sim){ clearInterval(RD.sim); RD.sim=null; startSim(); }
+}
 $('#btnSim').onclick=()=>{
+  const from=RD.mode? 0 : (RD.pick||0); RD.pick=0;
   if(!prepStart()) return;
-  RD.mode='sim'; RD.simS=0; setRunButtons(); startSim();
+  RD.mode='sim'; RD.simS=0; setRunButtons(); if(from>0) seekTo(from); startSim();
 };
 function startSim(){
-  $('#tagGps').textContent='Simulación'; $('#tagGps').className='tag on';
-  const prof=speedProfile(+$('#simVmax').value/3.6); let s=RD.simS||0; const dt=0.25;
+  const rec=$('#simVmax').value==='rec', tl=timeline(rec);
+  $('#tagGps').textContent= rec&&!tl.real ? 'En casa (sin tiempos grabados: ritmo calculado)' : 'Escuchando en casa'; $('#tagGps').className='tag on';
+  let t=interp(tl.S,tl.T,RD.simS||0); const dt=0.25;
   RD.sim=setInterval(()=>{
-    const mul=+$('#simMul').value; const i=Math.min(prof.length-1,Math.round(s/STEP)); const v=prof[i];
-    s+=v*dt*mul; if(s>=AN.length){ stopReading(); speak('Meta'); return; }
-    const k=s/STEP, a=Math.floor(k), t=k-a, p0=AN.pts[a], p1=AN.pts[Math.min(a+1,AN.pts.length-1)];
-    const [lat,lon]=AN.P.inv(p0[0]+(p1[0]-p0[0])*t, p0[1]+(p1[1]-p0[1])*t);
-    RD.simS=s; onReadPos(lat,lon,v*mul,null);
+    const mul=+$('#simMul').value; t+=dt*mul; const s=interp(tl.T,tl.S,t);
+    if(s>=AN.length-1 || t>=tl.T[tl.T.length-1]){ stopReading(); speak('Meta'); return; }
+    const v=(s-(RD.simS||0))/dt; RD.simS=s; const [lat,lon]=posAt(s); onReadPos(lat,lon,Math.max(0,v),null);
   }, dt*1000);
+}
+for(const [id,d] of [['#seekBack',-200],['#seekBack2',-50],['#seekFwd2',50],['#seekFwd',200]]) $(id).onclick=()=>{
+  if(!cur) return; if(RD.mode==='gps'){ toast('Con GPS manda tu posición real'); return; }
+  if(RD.mode==='video'){ vidSeekS(RD.s+d); return; }
+  if(!RD.mode){ RD.pick=Math.max(0,Math.min(AN.length-1,(RD.pick||0)+d)); const [la,lo]=posAt(RD.pick); maps.read.pos=AN.P.fwd(la,lo); maps.read.draw(); toast(`Empezará en ${fmtKm(RD.pick)} km`,1200); return; }
+  seekTo(RD.s+d);
+};
+/* ================= vídeo sincronizado ================= */
+const VID={ url:null, raf:0 };
+function vidSync(){ return (cur.vsync=cur.vsync||{ start:null, end:null, off:0 }); }
+function vidTL(){ return timeline(true); }
+// segundo del vídeo -> metros del tramo
+function vidS(vt){ const v=vidSync(), tl=vidTL(); if(v.start==null) return null; const tEnd=tl.T[tl.T.length-1];
+  const k = v.end!=null && v.end>v.start ? tEnd/(v.end-v.start) : 1; return interp(tl.T,tl.S,(vt-v.start+v.off)*k); }
+function vidT(s){ const v=vidSync(), tl=vidTL(), tEnd=tl.T[tl.T.length-1]; const k = v.end!=null && v.end>v.start ? tEnd/(v.end-v.start) : 1; return interp(tl.S,tl.T,s)/k+v.start-v.off; }
+function vidSeekS(s){ const t=vidT(Math.max(0,Math.min(AN.length-1,s))); if(t!=null && isFinite(t)) $('#vid').currentTime=Math.max(0,t); }
+function vidInfo(){ const v=vidSync(), tl=vidTL();
+  $('#vidInfo').textContent = v.start==null ? 'Falta sincronizar: pon el vídeo justo en la salida y pulsa «Aquí es la salida».'
+    : `Sincronizado: salida en ${v.start.toFixed(1).replace('.',',')} s del vídeo${v.end!=null?`, meta en ${v.end.toFixed(1).replace('.',',')} s`:''}${v.off?`, notas ${v.off>0?'+':''}${v.off.toFixed(1).replace('.',',')} s`:''}. ${tl.real?'Ritmo: el grabado.':'Sin tiempos grabados: ritmo calculado; pulsa también «Aquí es la meta» para cuadrarlo.'}`; }
+$('#vidFile').addEventListener('change', ev=>{
+  const f=ev.target.files[0]; if(!f) return; if(!cur){ toast('Abre primero un tramo'); return; }
+  if(VID.url) URL.revokeObjectURL(VID.url); VID.url=URL.createObjectURL(f); const v=$('#vid'); v.src=VID.url;
+  $('#vidWrap').hidden=false; $('#vidCtl').hidden=false; $('#vidSayL').hidden=false; vidInfo(); vidLoop();
+});
+$('#vidStart').onclick=()=>{ const v=vidSync(); v.start=$('#vid').currentTime; if(v.end!=null && v.end<=v.start) v.end=null; saveStages(); vidReset(); vidInfo(); toast('Salida fijada',1200); };
+$('#vidEnd').onclick=()=>{ const v=vidSync(); if(v.start==null){ toast('Primero la salida'); return; } v.end=$('#vid').currentTime; saveStages(); vidReset(); vidInfo(); toast('Meta fijada',1200); };
+$('#vidMinus').onclick=()=>{ const v=vidSync(); v.off=Math.round((v.off-0.5)*10)/10; saveStages(); vidReset(); vidInfo(); };
+$('#vidPlus').onclick=()=>{ const v=vidSync(); v.off=Math.round((v.off+0.5)*10)/10; saveStages(); vidReset(); vidInfo(); };
+function vidReset(){ VID.lastS=null; }
+function vidLoop(){
+  cancelAnimationFrame(VID.raf);
+  const tick=()=>{ VID.raf=requestAnimationFrame(tick); const v=$('#vid'); if(!cur || $('#vidWrap').hidden) return;
+    const s=vidS(v.currentTime); const ns=cur.notes;
+    if(s==null){ $('#vidNow').textContent='Sin sincronizar'; $('#vidNext').textContent=''; return; }
+    if(v.paused && VID.lastS===s) return;
+    // salto en el vídeo: se recoloca sin cantar lo pasado
+    if(VID.lastS==null || Math.abs(s-VID.lastS)>60 || s<VID.lastS-5){ let i=ns.findIndex(n=>n.s>=s-5); if(i<0) i=ns.length; RD.idx=i; RD.spoken=i-1; RD.s=s; if('speechSynthesis' in window) speechSynthesis.cancel(); }
+    const spd=VID.lastS!=null? Math.max(0,(s-VID.lastS)*60):RD.spd; VID.lastS=s;
+    if(!v.paused && s>0 && s<AN.length){ const prevMode=RD.mode; if(!RD.mode || RD.mode==='video'){ RD.mode='video'; const m=RD.muted; RD.muted=m||!$('#vidSay').checked; const [la,lo]=posAt(s); RD.lastFix=1; onReadPos(la,lo,spd,null); RD.muted=m; } }
+    let i=ns.findIndex(n=>n.s+5>=s); const a=i>=0?ns[i]:null, b=i>=0?ns[i+1]:null;
+    $('#vidNow').textContent = s<=0 ? 'Salida' : a ? noteText(a) : 'Meta';
+    $('#vidNext').textContent = a ? [a.s-s>15?`a ${Math.round((a.s-s)/10)*10} m`:'', b?`después: ${noteText(b)}`:''].filter(Boolean).join('  ·  ') : '';
+  };
+  tick();
+}
+$('#vid').addEventListener('pause',()=>{ if(RD.mode==='video'){ RD.mode=null; setRunButtons(); } });
+/* ================= cámara del móvil al grabar ================= */
+const CAM={ rec:null, chunks:[], start:null, stream:null };
+async function camStart(){
+  try{
+    CAM.stream=await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'environment', width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:30} }, audio:false });
+    const pv=$('#camPrev'); pv.srcObject=CAM.stream; pv.hidden=false; pv.play().catch(()=>{});
+    const types=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+    const mt=types.find(t=>window.MediaRecorder && MediaRecorder.isTypeSupported(t))||'';
+    CAM.chunks=[]; CAM.rec=new MediaRecorder(CAM.stream, mt?{mimeType:mt, videoBitsPerSecond:2500000}:{videoBitsPerSecond:2500000});
+    CAM.rec.ondataavailable=e=>{ if(e.data && e.data.size) CAM.chunks.push(e.data); };
+    CAM.rec.onstart=()=>{ CAM.start=Date.now(); };
+    CAM.rec.start(2000); toast('Cámara grabando', 1500);
+  }catch(e){ CAM.rec=null; toast('No se pudo poner en marcha la cámara: '+(e.name==='NotAllowedError'?'falta permiso':e.message), 6000); }
+}
+function camStop(st){
+  const pv=$('#camPrev'); pv.hidden=true; pv.srcObject=null;
+  if(!CAM.rec){ if(CAM.stream) CAM.stream.getTracks().forEach(t=>t.stop()); return; }
+  const r=CAM.rec; CAM.rec=null;
+  r.onstop=()=>{ CAM.stream.getTracks().forEach(t=>t.stop());
+    if(!st){ CAM.chunks=[]; return; }
+    const mt=(r.mimeType||'video/webm').split(';')[0], ext=/mp4/.test(mt)?'mp4':'webm', blob=new Blob(CAM.chunks,{type:mt}); CAM.chunks=[];
+    if(st.t0 && CAM.start){ st.vsync={ start:(st.t0-CAM.start)/1000, end:null, off:0, cam:true }; saveStages(); }
+    saveFile(safeName(st.name)+'_video.'+ext, blob, mt); toast('Vídeo guardado en Descargas. Para verlo con las notas: Leer → Ver con vídeo.', 6000);
+  };
+  r.stop();
 }
 // Botones de marcha: Empezar/Simular cuando está parado; Pausa/Seguir y Terminar mientras lee
 function setRunButtons(){
