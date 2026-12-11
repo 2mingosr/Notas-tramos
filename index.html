@@ -226,6 +226,7 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
     <ul class="notes" id="recList"></ul>
     <label class="chk"><input type="checkbox" id="recSpeak"> Leer en voz alta las curvas que se van detectando</label>
     <label class="chk"><input type="checkbox" id="recCam"> Grabar también vídeo con la cámara del móvil (sale sincronizado con las notas)</label>
+    <label class="f">Sonido del vídeo<select id="recCamAudio"><option value="1">Con sonido (micrófono del móvil)</option><option value="0">Sin sonido</option></select></label>
     <video id="camPrev" muted playsinline hidden style="width:100%;max-height:30vh;border-radius:10px;background:#000"></video>
   </section>
 
@@ -1336,14 +1337,14 @@ $('#vid').addEventListener('pause',()=>{ if(RD.mode==='video'){ RD.mode=null; se
 const CAM={ rec:null, chunks:[], start:null, stream:null };
 async function camStart(){
   try{
-    CAM.stream=await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'environment', width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:30} }, audio:false });
+    CAM.stream=await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'environment', width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:30} }, audio: $('#recCamAudio').value==='1' ? { echoCancellation:false, noiseSuppression:false, autoGainControl:true } : false });
     const pv=$('#camPrev'); pv.srcObject=CAM.stream; pv.hidden=false; pv.play().catch(()=>{});
-    const types=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+    const types=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
     const mt=types.find(t=>window.MediaRecorder && MediaRecorder.isTypeSupported(t))||'';
     CAM.chunks=[]; CAM.rec=new MediaRecorder(CAM.stream, mt?{mimeType:mt, videoBitsPerSecond:2500000}:{videoBitsPerSecond:2500000});
     CAM.rec.ondataavailable=e=>{ if(e.data && e.data.size) CAM.chunks.push(e.data); };
     CAM.rec.onstart=()=>{ CAM.start=Date.now(); };
-    CAM.rec.start(2000); toast('Cámara grabando', 1500);
+    CAM.rec.start(2000); toast(CAM.stream.getAudioTracks().length?'Cámara grabando con sonido':'Cámara grabando sin sonido', 1500);
   }catch(e){ CAM.rec=null; toast('No se pudo poner en marcha la cámara: '+(e.name==='NotAllowedError'?'falta permiso':e.message), 6000); }
 }
 function camStop(st){
@@ -1586,7 +1587,8 @@ function makeDictation(btn, onInterim, onFinal){
         else onInterim(txt);
       }
     };
-    r.onerror=e=>{ if(e.error==='not-allowed'||e.error==='service-not-allowed'||e.error==='audio-capture'){ st.on=false; ui(); toast('No hay permiso de micrófono. Dentro de Claude está bloqueado: usa la versión alojada.', 7000); } };
+    r.onerror=e=>{ if(e.error==='audio-capture' && CAM.rec && CAM.stream && CAM.stream.getAudioTracks().length){ st.on=false; ui(); toast('El micrófono lo está usando el vídeo con sonido: escribe la nota con el teclado o elige «Sin sonido» la próxima vez.', 7000); return; }
+      if(e.error==='not-allowed'||e.error==='service-not-allowed'||e.error==='audio-capture'){ st.on=false; ui(); toast('No hay permiso de micrófono. Dentro de Claude está bloqueado: usa la versión alojada.', 7000); } };
     r.onend=()=>{ if(st.on){ try{ r.start(); }catch(_){} } };
     try{ r.start(); }catch(_){}
   }
