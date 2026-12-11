@@ -113,6 +113,27 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
 .legend span{display:inline-flex;align-items:center;gap:4px}
 .legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
 @media (max-width:420px){.stats{grid-template-columns:repeat(2,1fr)}}
+/* Móvil en horizontal (en el coche): dos columnas, barra inferior compacta.
+   En vertical las columnas son «display:contents» y todo sale en su orden normal. */
+.colL,.colR{display:contents}
+@media (orientation:landscape) and (max-height:560px){
+  :root{--nav-h:44px}
+  .wrap{max-width:none;padding-block:6px calc(var(--nav-h) + 12px + env(safe-area-inset-bottom,0px))}
+  header.top{padding-block:4px 0}
+  nav.bottom button{flex-direction:row;gap:6px;font-size:13px}
+  nav.bottom button svg{width:20px;height:20px}
+  h2{margin:0;font-size:18px}
+  .mapbox canvas{height:min(240px,50vh)}
+  #v-leer:not([hidden]),#v-grabar:not([hidden]){display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:8px 14px;align-items:start}
+  #v-leer>*,#v-grabar>*{grid-column:1/-1}
+  #v-leer>.colL,#v-leer>.colR,#v-grabar>.colL,#v-grabar>.colR{display:flex;flex-direction:column;gap:8px;min-width:0}
+  #v-leer>.colL,#v-grabar>.colL{grid-column:1;grid-row:var(--cr,3);position:sticky;top:6px}
+  #v-leer>.colR,#v-grabar>.colR{grid-column:2;grid-row:var(--cr,3)}
+  .now{min-height:0;padding-block:8px}
+  .now .big{font-size:clamp(34px,15vh,80px)}
+  .kbbig .t{font-size:clamp(30px,11vh,52px)}
+  .kb button{min-height:38px}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -197,7 +218,7 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
     <div class="row"><span class="tag" data-gpsstat>GPS del móvil</span><button type="button" data-rbconnect>Conectar RaceBox</button></div>
     <div class="now"><span class="lbl">Siguiente nota</span><div class="big" id="rdNow">—</div><div class="distbar"><i id="rdBar"></i></div><span class="small muted" id="rdDist"></span></div>
     <div class="now next"><span class="lbl">Después</span><div class="big" id="rdNext">—</div></div>
-    <div class="row voicebar">
+    <div class="row voicebar" id="vbMain">
       <button class="big primary" id="btnPause" disabled>Parar</button>
       <button class="big" id="btnRepeat">Repetir</button>
       <button class="big" id="btnNextNote">Siguiente</button>
@@ -815,6 +836,24 @@ const maps={
   read:  makeMap('#mapRead',  ()=>({ pts:AN?.pts, notes:cur?.notes, P:AN?.P, empty:'Sin tramo abierto' })),
 };
 window.addEventListener('resize',()=>{ Object.values(maps).forEach(m=>m.draw()); });
+// columnas para el móvil en horizontal (no cambian nada en vertical)
+(function makeCols(){
+  const wrap=(sec, leftSel, rightSel, row)=>{
+    const S=$(sec); const L=document.createElement('div'), R=document.createElement('div'); L.className='colL'; R.className='colR';
+    L.style.setProperty('--cr',row); R.style.setProperty('--cr',row);
+    const left=leftSel, right=rightSel;
+    // en vertical se respeta el orden original: cada columna va donde estaba su primer elemento
+    const firstL=left[0], firstR=right[0];
+    const lBefore = firstL.compareDocumentPosition(firstR) & Node.DOCUMENT_POSITION_FOLLOWING;
+    if(lBefore){ firstL.before(L); L.append(...left); L.after(R); R.append(...right); }
+    else { firstR.before(R); R.append(...right); R.after(L); L.append(...left); }
+  };
+  const kids=sec=>[...$(sec).children];
+  { const k=kids('#v-leer'), i=k.indexOf($('#vbMain')), n=k.findIndex(e=>e.classList.contains('now'));
+    wrap('#v-leer', k.slice(n,i+1), k.slice(i+1), n+1); }
+  { const k=kids('#v-grabar'), h=k.findIndex(e=>e.tagName==='H3'), st=k.findIndex(e=>e.classList.contains('stats'));
+    wrap('#v-grabar', k.slice(h), k.slice(st,h), st+1); }
+})();
 
 /* ================= voz ================= */
 let voices=[];
@@ -988,7 +1027,7 @@ function stopReading(){
   $('#tagGps').textContent='GPS apagado'; $('#tagGps').className='tag';
   keepAwake(false);
 }
-function prepStart(){ if(!cur){ toast('Abre primero un tramo'); return false; } RD.s=0; RD.idx=0; RD.spoken=-1; RD.lastFix=null; RD.hist=[]; RD.lastId=null; if(RD.muted) setMute(false); renderCtrl(); speak('Salida', true); keepAwake(true); return true; }
+function prepStart(){ if(!cur){ toast('Abre primero un tramo'); return false; } RD.s=0; RD.idx=0; RD.spoken=-1; RD.lastFix=null; RD.hist=[]; RD.lastId=null; if(RD.muted) setMute(false); renderCtrl(); speak('Salida', true); if(matchMedia('(orientation:landscape) and (max-height:560px)').matches) setTimeout(()=>$('#v-leer .colL')?.scrollIntoView({block:'start',behavior:'smooth'}),50); keepAwake(true); return true; }
 $('#btnRead').onclick=()=>{
   if(!navigator.geolocation && !useRB()){ toast('Este navegador no tiene GPS'); return; }
   if(!prepStart()) return;

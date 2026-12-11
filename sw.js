@@ -1,5 +1,5 @@
 // Guarda la app para usarla sin cobertura. La página va primero por red (para coger la última versión) y, si no hay red, se sirve la guardada.
-const C='notas-tramo-v1';
+const C='notas-tramo-v2';
 self.addEventListener('install',e=>{ e.waitUntil(caches.open(C).then(c=>c.addAll(['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png']))); self.skipWaiting(); });
 self.addEventListener('activate',e=>{ e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())); });
 self.addEventListener('fetch',e=>{
