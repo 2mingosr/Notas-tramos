@@ -270,6 +270,9 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
       <b>Escala de grados por radio</b>
       <p class="small muted">Radio típico (en metros) de cada grado. Entre dos grados se interpola y, si cae cerca de la mitad, sale un medio. Son valores de partida: calíbralos con tus notas reales.</p>
       <div class="grades" id="gradeInputs"></div>
+      <div class="row"><button type="button" id="btnLearn">Aprender mis grados del tramo abierto</button></div>
+      <p class="small" id="learnOut" hidden></p>
+      <div class="row" id="learnRow" hidden><button type="button" class="primary" id="btnLearnOk">Usar estos radios</button><button type="button" id="btnLearnNo">Dejar como estaba</button></div>
       <div class="row">
 
         <label class="f">No anotar si radio mayor de (m)<input type="number" id="o_maxR" min="100" max="600" step="10"></label>
@@ -307,8 +310,9 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
       <b style="margin-top:8px">Cómo reconoce la app tus curvas</b>
       <p class="small muted">Solo se usa al calcular (rutas importadas y «Trazada sugerida»). Las notas que tú dictas se quedan tal cual las dices.</p>
       <label class="f">«Pin»: curva muy cerrada, casi pegada, si el radio es menor de (m)<input type="number" id="o_hairR" min="3" max="30" step="1"></label>
-      <label class="f">«Gancho»: curva larga de al menos (m, 0 = no usar)<input type="number" id="o_hookLen" min="0" max="300" step="10"></label>
-      <label class="f">…que al final se cierra (radio de entrada / radio de salida, 1,7 = bastante)<input type="number" id="o_hookRatio" min="1.2" max="4" step="0.1"></label>
+      <b style="margin-top:8px">Ficha de cada palabra</b>
+      <p class="small muted">Elige en los desplegables cómo es cada palabra. «Detectar sola: Sí» = la app la pone sola al calcular. Largo: corta menos de 30 m, normal 30-80 m, larga más de 80 m. Giro: poco menos de 45°, medio hasta 135°, mucho más de 135°.</p>
+      <div id="defsList" class="stack"></div>
       <b style="margin-top:8px">Palabras propias</b>
       <p class="small muted">Palabras tuyas que no trae la app (por ejemplo «curva ciega»). Salen como botones en el teclado, se cantan tal cual y puedes apuntar qué significan.</p>
       <div id="wordsList" class="stack"></div>
@@ -359,10 +363,11 @@ const uid = () => Math.random().toString(36).slice(2,10);
 
 /* ================= ajustes ================= */
 const DEF = { gradeR:[15,25,40,60,90,140], hairR:12, maxR:220, minAng:15, halfTol:0.2, halfFmt:'half', order:'dg',
-  longAng:130, link:5, linkA:30, sigueG:5, dists:'50, 80, 100, 120, 150, 200', maxDist:250, react:2, gpsSrc:'auto', snapBack:150, snapFwd:100, fillAuto:0, hookRatio:1.7, smooth:12, roadW:6, laneOff:1.5, leadS:4, leadM:60, rate:1.25, voice:'', vocab:{horquilla:'pin'}, words:[{w:'arco',m:'curva larga y ancha: trazada interior, exterior, interior'},{w:'con',m:'la siguiente va inmediata, a unos 5 m'},{w:'cae',m:'la siguiente me cae encima'}], hookLen:80, arcLen:0 };
+  longAng:130, link:5, linkA:30, sigueG:5, dists:'50, 80, 100, 120, 150, 200', maxDist:250, react:2, gpsSrc:'auto', snapBack:150, snapFwd:100, fillAuto:0, defs:{ gancho:{type:'curva',auto:1,like:'',len:'larga',turn:'any',shape:'cierra',two:1}, arco:{type:'curva',auto:0,like:'',len:'larga',turn:'any',shape:'any',two:0}, con:{type:'enlace',auto:0}, cae:{type:'aviso',auto:0} }, smooth:12, roadW:6, laneOff:1.5, leadS:4, leadM:60, rate:1.25, voice:'', vocab:{horquilla:'pin'}, words:[{w:'arco',m:'curva larga y ancha: trazada interior, exterior, interior'},{w:'con',m:'la siguiente va inmediata, a unos 5 m'},{w:'cae',m:'la siguiente me cae encima'}], hookLen:80, arcLen:0 };
 let O = Object.assign({}, DEF, store.get('pn_opts', {}));
 // «gancho» pasa a ser palabra de la app (se detecta del trazado): se quita de las palabras propias
 if(Array.isArray(O.words)) O.words=O.words.filter(w=>w.w!=='gancho');
+O.defs=Object.assign({}, JSON.parse(JSON.stringify(DEF.defs)), O.defs||{});
 // «arco» depende de la trazada, no del dibujo de la curva: no se calcula, lo pone Domingo
 O.arcLen=0;
 if(!O.mineOnlyV1){ O.fillAuto=0; O.mineOnlyV1=1;
@@ -458,7 +463,7 @@ function analyze(latlon, opt=O){
     const kin=pk(r.a, r.a+cut), kout=pk(r.b-cut, r.b);
     // arco: curva larga con dos vértices (cerrada a la entrada y a la salida, más abierta en medio)
     let arc=false;
-    if(len>=opt.arcLen && opt.arcLen>0){
+    if(len>=60){
       const c45=Math.round(span*0.45); let i1=r.a,i2=r.b,p1=0,p2=0;
       for(let i=r.a;i<=r.a+c45;i++) if(Math.abs(kap[i])>p1){p1=Math.abs(kap[i]); i1=i;}
       for(let i=r.b-c45;i<=r.b;i++) if(Math.abs(kap[i])>p2){p2=Math.abs(kap[i]); i2=i;}
@@ -488,23 +493,44 @@ const DIST_STEPS=[20,30,40,50,60,70,80,100,120,150,200,250,300,350,400,500,600,7
 function distSteps(opt=O){ const v=String(opt.dists||'').split(/[^\d]+/).map(Number).filter(x=>x>0).sort((a,b)=>a-b); return v.length? v : DIST_STEPS; }
 function roundDist(d, opt=O){ const st=distSteps(opt); let best=st[0]; for(const v of st) if(Math.abs(v-d)<Math.abs(best-d)) best=v; return best; }
 
+/* ¿Encaja la curva con la ficha de alguna palabra? (solo tipo «curva» con «Detectar sola») */
+function defMatch(c, gIn, gOut, gMin, opt=O){
+  const len=c.sEnd-c.s, ratio=c.Rin/Math.max(1,c.Rout);
+  for(const [w,d] of Object.entries(opt.defs||{})){
+    if(!d || d.type!=='curva' || !+d.auto) continue;
+    if(d.len==='corta' && !(len<30)) continue;
+    if(d.len==='normal' && !(len>=30 && len<80)) continue;
+    if(d.len==='larga' && !(len>=80)) continue;
+    if(d.turn==='poco' && !(c.ang<45)) continue;
+    if(d.turn==='medio' && !(c.ang>=45 && c.ang<135)) continue;
+    if(d.turn==='mucho' && !(c.ang>=135)) continue;
+    if(d.shape==='cierra' && !(ratio>=1.5 && gIn-gOut>=1)) continue;
+    if(d.shape==='abre' && !(ratio<=1/1.5 && gOut-gIn>=1)) continue;
+    if(d.shape==='igual' && !(ratio<1.3 && ratio>1/1.3 && !c.arc)) continue;
+    if(d.shape==='dos' && !c.arc) continue;
+    if(d.like!=='' && d.like!=null && Math.abs(gMin-(+d.like))>1) continue;
+    return w;
+  }
+  return null;
+}
+const curveWords=()=>Object.keys(O.defs||{}).filter(w=>O.defs[w]?.type==='curva');
 /* Convierte curvas en notas */
 function buildNotes(an, opt=O, keepAvisos=[]){
   const notes=[];
   for(const c of an.corners){
     const hair = c.R<opt.hairR;   // «pin»: muy cerrada, casi pegada (por radio, no por girar 180°)
     const gIn=quantize(gradeOf(c.Rin,opt),opt), gOut=quantize(gradeOf(c.Rout,opt),opt), gMin=quantize(gradeOf(c.R,opt),opt);
-    const mods=[]; let grade=gMin;
+    const mods=[]; let grade=gMin, g2=null;
     if(!hair){
       if(gIn-gOut>=1){ grade=gIn; mods.push('cierra'); }
       else if(gOut-gIn>=1){ grade=gIn; mods.push('abre'); }
-      // gancho: curva larga que al final se cierra mucho (sustituye a «ronda … cierra»)
-      if(c.arc){ mods.length=0; mods.push('arco'); grade=gMin; }
-      else if(mods[0]==='cierra' && c.Rin/c.Rout>=opt.hookRatio && opt.hookLen>0 && (c.sEnd-c.s)>=opt.hookLen) mods[0]='gancho';   // cierra mucho: el radio final es 1,7 veces menor o más
+      // palabras con ficha («gancho»…): la primera que encaje sustituye a «ronda / cierra / abre»
+      const w=defMatch(c, gIn, gOut, gMin, opt);
+      if(w){ const d=opt.defs[w]; mods.length=0; mods.push(w); grade=gIn; if(+d.two && gOut!==gIn) g2=gOut; }
       else if(c.ang>=opt.longAng) mods.unshift('ronda');
     }
     const ll=an.ll[c.a];
-    notes.push({ id:uid(), kind:'curva', s:c.s, sEnd:c.sEnd, dir:c.dir, grade: hair?null:grade, hair, mods, grade2: mods[0]==='gancho'? gOut : null,
+    notes.push({ id:uid(), kind:'curva', s:c.s, sEnd:c.sEnd, dir:c.dir, grade: hair?null:grade, hair, mods, grade2: hair?null:g2,
       R:Math.round(c.R), ang:Math.round(c.ang), lat:ll[0], lon:ll[1], dist:null, link:false, custom:null });
   }
   for(const a of keepAvisos){ notes.push(Object.assign({}, a)); }
@@ -569,9 +595,9 @@ function noteText0(n, spoken=false){
   let core;
   if(n.hair) core = `horquilla ${spoken?dir:(n.dir==='izq'?'izquierda':'derecha')}`;
   else core = O.order==='gd' ? `${gradeStr(n.grade,spoken)} ${spoken?dir:(n.dir==='izq'?'izq':'der')}` : `${dir}${sep}${gradeStr(n.grade,spoken)}`;
-  const PRE=['ronda','gancho','arco']; const pre = n.mods.filter(m=>PRE.includes(m)), post = n.mods.filter(m=>!PRE.includes(m));
+  const PRE=['ronda','gancho','arco',...curveWords()]; const pre = n.mods.filter(m=>PRE.includes(m)), post = n.mods.filter(m=>!PRE.includes(m));
   // gancho: se nombran las dos, la de entrada y la de salida («gancho I6 I2»)
-  if(n.grade2!=null && n.mods.includes('gancho') && !n.hair){
+  if(n.grade2!=null && !n.hair){
     const g2 = O.order==='gd' ? `${gradeStr(n.grade2,spoken)} ${spoken?dir:(n.dir==='izq'?'izq':'der')}` : `${dir}${sep}${gradeStr(n.grade2,spoken)}`;
     core += (spoken?', ':' ')+g2;
   }
@@ -774,14 +800,19 @@ function editorFor(n){
       <label class="f">Sentido<select data-k="dir"><option value="izq">Izquierda</option><option value="der">Derecha</option></select></label>
       <label class="f">Grado<select data-k="grade">${['H',1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6].map(g=>`<option value="${g}">${g==='H'?cap(vw('horquilla')):gradeStr(g)}</option>`).join('')}</select></label>
     </div>
-    <div class="row">${['gancho','arco','ronda','abre','cierra','no cortar','cuidado','estrecha'].map(m=>`<label class="chk"><input type="checkbox" data-m="${m}">${vw(m)}</label>`).join('')}</div>
+    <div class="row">${[...new Set(['gancho','arco',...curveWords(),'ronda','abre','cierra','no cortar','cuidado','estrecha'])].map(m=>`<label class="chk"><input type="checkbox" data-m="${m}">${vw(m)}</label>`).join('')}</div>
+    <label class="f">Segundo grado (gancho: el de salida)<select data-k="g2"><option value="">—</option>${[1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6].map(g=>`<option value="${g}">${gradeStr(g)}</option>`).join('')}</select></label>
     <label class="f">Enlace con la siguiente<select data-k="lnk"><option value="auto">Automático</option><option value="dist">Distancia</option><option value="y">y</option><option value="a">a</option><option value="sigue">sigue</option><option value="con">con</option></select></label>`;
     $('[data-k=dir]',ed).value=n.dir; $('[data-k=grade]',ed).value=n.hair?'H':String(n.grade);
-    $('[data-k=lnk]',ed).value=n.linkFixed?(n.link?n.linkWord:'dist'):'auto';
+    $('[data-k=lnk]',ed).value=n.linkFixed?(n.link?n.linkWord:'dist'):'auto'; $('[data-k=g2]',ed).value=n.grade2==null?'':String(n.grade2);
     $$('[data-m]',ed).forEach(c=>c.checked=n.mods.includes(c.dataset.m));
   }
   const tx=document.createElement('label'); tx.className='f'; tx.innerHTML='Texto propio (opcional, sustituye al generado)<input data-k="custom">'; ed.append(tx);
   $('[data-k=custom]',ed).value=n.custom||'';
+  const mv=document.createElement('div'); mv.className='row';
+  mv.innerHTML='<span class="small muted" style="align-self:center">Posición</span><button type="button" data-mv="-10">◀ 10 m antes</button><button type="button" data-mv="10">10 m después ▶</button>';
+  $$('[data-mv]',mv).forEach(b=>b.onclick=e=>{ e.stopPropagation(); const len=(n.sEnd??n.s)-n.s; setPosOn(AN,n,n.s+(+b.dataset.mv)); n.sEnd=n.s+len; n.snap=false; cur.notes.sort((a,c)=>a.s-c.s); linkDistances(cur.notes); saveStages(); renderNotes(); maps.notas.focus(n); });
+  ed.append(mv);
   const row=document.createElement('div'); row.className='row';
   const ok=document.createElement('button'); ok.className='primary'; ok.textContent='Guardar';
   const say=document.createElement('button'); say.textContent='Escuchar';
@@ -790,7 +821,7 @@ function editorFor(n){
   const apply=()=>{
     if(n.kind==='curva'){
       n.dir=$('[data-k=dir]',ed).value; const g=$('[data-k=grade]',ed).value; n.hair=g==='H'; n.grade=n.hair?null:+g;
-      const order=['gancho','arco','ronda','abre','cierra','no cortar','cuidado','estrecha']; n.mods=order.filter(m=>$(`[data-m="${m}"]`,ed)?.checked);
+      const order=[...new Set(['gancho','arco',...curveWords(),'ronda','abre','cierra','no cortar','cuidado','estrecha'])]; n.mods=order.filter(m=>$(`[data-m="${m}"]`,ed)?.checked); const g2v=$('[data-k=g2]',ed).value; n.grade2=(g2v===''||n.hair)?null:+g2v;
       const lk=$('[data-k=lnk]',ed).value; n.linkFixed = lk!=='auto';
       if(lk==='dist'){ n.link=false; n.linkWord=null; } else if(lk!=='auto'){ n.link=true; n.linkWord=lk; n.dist=null; }
       linkDistances(cur.notes);
@@ -866,8 +897,11 @@ $('#btnRacingGo').onclick=()=>{
 /* Versión definitiva: parte de tu tramo original (tus notas, tu recorrido) y recibe las notas sugeridas que aceptes.
    Si en ese sitio ya tenías una nota de la misma mano, la sugerida la sustituye; si no, se añade. */
 function addToFinal(sn){
-  const sug=cur, orig=stages.find(x=>x.id===sug.parent); if(!orig){ toast('No encuentro el tramo original'); return; }
-  let fin=stages.find(x=>x.source==='definitiva' && x.parent===orig.id);
+  const sug=cur; let orig=stages.find(x=>x.id===sug.parent);
+  while(orig && orig.source==='sugerida') orig=stages.find(x=>x.id===orig.parent);
+  if(!orig){ toast('No encuentro el tramo original'); return; }
+  let fin = orig.source==='definitiva' ? orig : stages.find(x=>x.source==='definitiva' && x.parent===orig.id);
+  if(orig.source==='definitiva') orig=stages.find(x=>x.id===fin.parent)||fin;
   if(!fin){ fin=JSON.parse(JSON.stringify(orig)); Object.assign(fin,{ id:uid(), name:orig.name.replace(/ · (trazada sugerida|definitiva)$/,'')+' · definitiva', source:'definitiva', parent:orig.id, created:Date.now(), ghost:null });
     const i=stages.indexOf(orig); stages.splice(Math.max(0,i),0,fin); }
   const aO=analyze(fin.track), aS=analyze(sug.track), s=sn.s*aO.length/Math.max(1,aS.length);
@@ -1237,14 +1271,63 @@ function renderVocab(){
     $('button',d).onclick=()=>{ O.words.splice(k,1); saveOpts(); vocabChanged(); renderVocab(); };
     wl.append(d); });
 }
-function vocabChanged(){ relabelKeyboards(); renderNotes(); renderLegend(); showReader(); }
+function renderDefs(){
+  const box=$('#defsList'); if(!box) return; box.innerHTML='';
+  const words=[...new Set(['gancho','arco', ...(O.words||[]).map(w=>w.w).filter(Boolean)])];
+  const op=(v,t)=>`<option value="${v}">${t}</option>`;
+  for(const w of words){
+    const d=O.defs[w]||(O.defs[w]={type:'aviso',auto:0});
+    for(const [k,v] of Object.entries({like:'',len:'any',turn:'any',shape:'any',two:0})) if(d[k]==null) d[k]=v;
+    const f=document.createElement('div'); f.className='wrow'; f.style.display='block';
+    f.innerHTML=`<b></b><div class="row" style="flex-wrap:wrap">
+      <label class="f">Es<select data-d="type">${op('curva','Una curva')}${op('aviso','Un aviso')}${op('enlace','Un enlace entre curvas')}</select></label>
+      <label class="f">Detectar sola<select data-d="auto">${op(1,'Sí')}${op(0,'No, la pongo yo')}</select></label>
+      <label class="f" data-c>Grado<select data-d="like">${op('','Cualquiera')}${[1,2,3,4,5,6].map(g=>op(g,'Como un '+g)).join('')}</select></label>
+      <label class="f" data-c>Largo<select data-d="len">${op('any','Cualquiera')}${op('corta','Corta')}${op('normal','Normal')}${op('larga','Larga')}</select></label>
+      <label class="f" data-c>Giro<select data-d="turn">${op('any','Cualquiera')}${op('poco','Poco')}${op('medio','Medio')}${op('mucho','Mucho')}</select></label>
+      <label class="f" data-c>Forma<select data-d="shape">${op('any','Cualquiera')}${op('igual','Igual todo el rato')}${op('cierra','Se cierra al final')}${op('abre','Se abre al final')}${op('dos','Dos vértices')}</select></label>
+      <label class="f" data-c>Se canta con<select data-d="two">${op(0,'Un grado')}${op(1,'Dos grados (entrada y salida)')}</select></label></div>`;
+    $('b',f).textContent=cap(vw(w));
+    const show=()=>$$('[data-c]',f).forEach(x=>x.hidden=d.type!=='curva');
+    $$('[data-d]',f).forEach(el=>{ el.value=String(d[el.dataset.d]??''); el.onchange=()=>{ d[el.dataset.d]= el.dataset.d==='type'||el.dataset.d==='len'||el.dataset.d==='turn'||el.dataset.d==='shape' ? el.value : (el.value===''?'':+el.value); saveOpts(); show(); }; });
+    show(); box.append(f);
+  }
+}
+/* Aprender mis grados: con las notas que cantaste en un tramo grabado, radio mediano de cada grado */
+function learnGrades(st){
+  const an=analyze(st.track), by={};
+  for(const n of st.notes){
+    if(n.kind!=='curva' || n.src!=='manual' || n.hair || n.grade==null || n.grade%1) continue;
+    const c=an.corners.filter(k=>k.dir===n.dir).sort((a,b)=>Math.abs(a.s-n.s)-Math.abs(b.s-n.s))[0];
+    if(!c || Math.abs(c.s-n.s)>40) continue;
+    (by[n.grade]=by[n.grade]||[]).push(c.R);
+  }
+  const med=a=>{ const b=a.slice().sort((x,y)=>x-y), m=b.length>>1; return b.length%2? b[m] : (b[m-1]+b[m])/2; };
+  const R=O.gradeR.slice(), used={};
+  for(let g=1;g<=6;g++) if((by[g]||[]).length>=2){ R[g-1]=Math.round(med(by[g])); used[g]=by[g].length; }
+  for(let k=1;k<6;k++) if(R[k]<=R[k-1]) R[k]=R[k-1]+1;
+  return { R, used };
+}
+let _learn=null;
+function vocabChanged(){ renderDefs(); relabelKeyboards(); renderNotes(); renderLegend(); showReader(); }
 $('#addWord').onclick=()=>{ const v=$('#newWord').value.trim().toLowerCase(); if(!v) return; O.words=(O.words||[]).slice(); if(!O.words.some(w=>w.w===v)) O.words.push({w:v,m:''}); $('#newWord').value=''; saveOpts(); vocabChanged(); renderVocab(); };
 $('#newWord').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); $('#addWord').click(); } });
+$('#btnLearn').onclick=()=>{
+  if(!cur){ toast('Abre primero un tramo grabado con tus notas'); return; }
+  const r=learnGrades(cur), gs=Object.keys(r.used);
+  if(!gs.length){ $('#learnOut').hidden=false; $('#learnOut').textContent='En este tramo no hay bastantes notas tuyas (hacen falta al menos 2 curvas del mismo grado entero).'; $('#learnRow').hidden=true; return; }
+  _learn=r.R;
+  $('#learnOut').hidden=false;
+  $('#learnOut').textContent='Radio de cada grado, antes → ahora: '+[1,2,3,4,5,6].map(g=>`${g}: ${O.gradeR[g-1]} → ${r.R[g-1]} m${r.used[g]?` (${r.used[g]} curvas)`:''}`).join(' · ')+'. Los grados sin curvas suficientes se quedan como estaban.';
+  $('#learnRow').hidden=false;
+};
+$('#btnLearnOk').onclick=()=>{ if(_learn){ O.gradeR=_learn.slice(); saveOpts(); renderOpts(); renderNotes(); toast('Grados ajustados a tu forma de cantar'); } $('#learnRow').hidden=true; $('#learnOut').hidden=true; };
+$('#btnLearnNo').onclick=()=>{ _learn=null; $('#learnRow').hidden=true; $('#learnOut').hidden=true; };
 function renderOpts(){
-  renderVocab();
+  renderVocab(); renderDefs();
   $('#gradeInputs').innerHTML=O.gradeR.map((r,i)=>`<label>Grado ${i+1}<input type="number" min="3" max="400" step="1" data-g="${i}" value="${r}"></label>`).join('');
   $$('[data-g]').forEach(inp=>inp.onchange=()=>{ const i=+inp.dataset.g; O.gradeR[i]=+inp.value; for(let k=1;k<6;k++) if(O.gradeR[k]<=O.gradeR[k-1]) O.gradeR[k]=O.gradeR[k-1]+1; saveOpts(); renderOpts(); renderNotes(); });
-  for(const k of ['hairR','maxR','minAng','halfTol','halfFmt','order','longAng','hookLen','hookRatio','link','linkA','sigueG','dists','maxDist','react','roadW','laneOff','gpsSrc','snapBack','snapFwd','fillAuto','smooth','leadS','leadM','rate']){
+  for(const k of ['hairR','maxR','minAng','halfTol','halfFmt','order','longAng','link','linkA','sigueG','dists','maxDist','react','roadW','laneOff','gpsSrc','snapBack','snapFwd','fillAuto','smooth','leadS','leadM','rate']){
     const el=$('#o_'+k); el.value=String(O[k]);
     el.onchange=()=>{ O[k]= k==='dists' ? el.value : (el.tagName==='SELECT' && isNaN(+el.value)) ? el.value : +el.value; saveOpts(); if(cur && /^(link|linkA|sigueG|dists|maxDist)$/.test(k)){ linkDistances(cur.notes); saveStages(); } renderNotes(); showReader(); renderLegend(); if(window.showVoiceVals) showVoiceVals(); };
   }
