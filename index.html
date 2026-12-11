@@ -177,6 +177,8 @@ nav.bottom button[aria-current="page"]{color:var(--fg);box-shadow:inset 0 3px 0 
       <button class="big primary" id="btnRec">Empezar</button>
       <button class="big" id="btnRecStop" disabled>Terminar</button>
     </div>
+    <button class="big" id="btnMark" data-mark disabled style="width:100%">Marca · aquí empieza la curva</button>
+    <p class="small muted" style="margin:0">Opcional: pulsa «Marca» o di «marca» al entrar en la curva; la nota que dictes después se coloca en ese punto exacto del GPS en vez de calcularlo por el tiempo.</p>
     <h3>Notas (<span id="recNotesN">0</span>)</h3>
     <div id="recKb"></div>
     <ul class="notes" id="recList"></ul>
@@ -884,7 +886,7 @@ const REC={ on:false, watch:null, ll:[], xy:[], t:[], cum:[], notes:[], P:null, 
 $('#btnRec').onclick=()=>{
   if(REC.on) return;
   if(!navigator.geolocation && !useRB()){ $('#gpsWarn').innerHTML='<div class="warn err">Este navegador no tiene GPS.</div>'; return; }
-  Object.assign(REC,{ on:true, ll:[], xy:[], t:[], cum:[], notes:[], P:null, dist:0, marks:[], lastSpoken:0 }); renderRecList();
+  Object.assign(REC,{ on:true, ll:[], xy:[], t:[], cum:[], notes:[], P:null, dist:0, marks:[], lastSpoken:0, mark:null }); renderRecList();
   $('#gpsWarn').innerHTML='<div class="warn">Buscando señal GPS…</div>';
   $('#btnRec').disabled=true; $('#btnRecStop').disabled=false; $$('[data-mark]').forEach(b=>b.disabled=false);
   keepAwake(true);
@@ -1262,10 +1264,19 @@ function distAtTime(T){
 }
 const kbRec=makeKeyboard($('#recKb'), (text,t0)=>{
   if(!REC.on){ toast('Pulsa Empezar antes de anotar'); return; }
-  const tPlace=t0-O.react*1000;
-  REC.notes.push({ id:uid(), text, tPlace, sRaw:distAtTime(tPlace) });
+  // palabra de marca: fija el punto GPS de la próxima nota
+  if(/^(marca|marcar|aquí|aqui)$/.test(String(text).toLowerCase().replace(/[.,;:!¡?¿]/g,'').trim())){ setMark(t0); return; }
+  // con marca reciente se usa el punto marcado; si no, el momento en que empezaste a decirla menos el retraso
+  const useMark = REC.mark && t0-REC.mark < 60000;
+  const tPlace = useMark ? REC.mark : t0-O.react*1000; REC.mark=null; $('#btnMark').classList.remove('primary');
+  REC.notes.push({ id:uid(), text, tPlace, sRaw:distAtTime(tPlace), marked:!!useMark });
   renderRecList(); toast(text, 1400);
 });
+function setMark(t){
+  if(!REC.on){ toast('Pulsa Empezar antes de marcar'); return; }
+  REC.mark=t||Date.now(); $('#btnMark').classList.add('primary'); toast(`Marca en ${fmtKm(distAtTime(REC.mark))} km: ahora di la nota`, 1800);
+}
+$('#btnMark').onclick=()=>setMark(Date.now());
 function renderRecList(){
   const ul=$('#recList'); ul.innerHTML='';
   REC.notes.slice().reverse().slice(0,8).forEach(rn=>{
